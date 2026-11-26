@@ -1,0 +1,56 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Choose a new password — MAAK{% endblock %}
+
+{% block body %}
+    <div class="auth-shell">
+
+        <a href="{{ path('app_home') }}" class="brand auth-brand">
+            <span class="brand-mark">▤</span>
+            MAAK<span class="brand-dot">.</span>
+        </a>
+
+        <div class="auth-card">
+
+            <p class="eyebrow">Account recovery</p>
+
+            <h1>Choose a new password</h1>
+
+            {{ form_start(form, {'attr': {'class': 'auth-form'}}) }}
+
+                {{ form_label(form.plainPassword.first, 'New password') }}
+
+                {{ form_widget(form.plainPassword.first, {
+                    'attr': {
+                        'placeholder': 'Enter your new password',
+                        'minlength': 8
+                    }
+                }) }}
+
+                {{ form_errors(form.plainPassword.first) }}
+
+                {{ form_label(form.plainPassword.second, 'Confirm new password') }}
+
+                {{ form_widget(form.plainPassword.second, {
+                    'attr': {
+                        'placeholder': 'Confirm your new password',
+                        'minlength': 8
+                    }
+                }) }}
+
+                {{ form_errors(form.plainPassword.second) }}
+
+                {{ form_errors(form.plainPassword) }}
+
+                <button
+                    class="button button-primary button-full button-lg"
+                    type="submit"
+                >
+                    Update password →
+                </button>
+
+            {{ form_end(form) }}
+
+        </div>
+    </div>
+{% endblock %}

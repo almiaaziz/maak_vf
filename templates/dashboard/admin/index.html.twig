@@ -1,0 +1,31 @@
+{% extends 'dashboard/_layout.html.twig' %}
+{% set roleName = 'Admin' %}
+{% set navigation = [
+    {section:'dashboard', label:'⌂ Dashboard', route:'app_admin_dashboard'},
+    {section:'users', label:'♧ Users', route:'app_admin_section', params:{section:'users'}},
+    {section:'courses', label:'▤ Courses', route:'app_admin_section', params:{section:'courses'}},
+    {section:'pending-courses', label:'◷ Pending courses', route:'app_admin_pending_courses'},
+    {section:'categories', label:'Categories', route:'app_admin_section', params:{section:'categories'}},
+    {section:'subjects', label:'Subjects', route:'app_admin_section', params:{section:'subjects'}},
+    {section:'school-levels', label:'School levels', route:'app_admin_section', params:{section:'school-levels'}},
+    {section:'orders', label:'Orders', route:'app_admin_section', params:{section:'orders'}},
+    {section:'payments', label:'Payments', route:'app_admin_section', params:{section:'payments'}},
+    {section:'reports', label:'Reports', route:'app_admin_section', params:{section:'reports'}},
+    {section:'audit-logs', label:'Audit logs', route:'app_admin_section', params:{section:'audit-logs'}},
+    {section:'settings', label:'Settings', route:'app_admin_section', params:{section:'settings'}}
+] %}
+{% block dashboard_content %}
+{% if section == 'dashboard' %}
+<div class="dashboard-heading"><div><p class="eyebrow">Platform overview</p><h1>Welcome back, {{ displayName }} 👋</h1><p>Administration workspace and platform overview.</p></div></div>
+<div class="metric-grid"><div class="metric-card"><span>◎</span><small>Administrator</small><strong>{{ profile and profile.isSuperAdmin ? 'Super admin' : 'Admin' }}</strong><em>{{ app.user.userIdentifier }}</em></div><div class="metric-card"><span>◈</span><small>Multi-factor authentication</small><strong>{{ profile and profile.mfaEnabled ? 'Enabled' : 'Disabled' }}</strong><em>Account security</em></div></div>
+<div class="panel-card"><div class="empty-state compact"><h2>Administration overview</h2><p>Platform statistics and management tools will appear here as their modules are connected.</p></div></div>
+{% elseif section == 'pending-courses' %}
+<div class="dashboard-heading"><div><p class="eyebrow">Moderation</p><h1>Pending courses</h1><p>Review courses submitted by teachers.</p></div></div><div class="panel-card"><div class="empty-state compact"><h2>No pending course data</h2><p>The course moderation backend is not connected yet.</p></div></div>
+{% elseif section == 'pending-course' %}
+<div class="dashboard-heading"><div><p class="eyebrow">Course moderation</p><h1>Course review</h1><p>Course reference: {{ courseId }}</p></div><a class="button button-outline" href="{{ path('app_admin_pending_courses') }}">← Pending courses</a></div>
+{% elseif section == 'profile' %}
+<div class="dashboard-heading"><div><p class="eyebrow">Administrator account</p><h1>My Profile</h1></div></div><div class="panel-card"><dl><dt>Display name</dt><dd>{{ displayName }}</dd><dt>Email</dt><dd>{{ app.user.userIdentifier }}</dd><dt>Super administrator</dt><dd>{{ profile and profile.isSuperAdmin ? 'Yes' : 'No' }}</dd><dt>MFA</dt><dd>{{ profile and profile.mfaEnabled ? 'Enabled' : 'Disabled' }}</dd></dl></div>
+{% else %}
+<div class="dashboard-heading"><div><p class="eyebrow">Admin workspace</p><h1>{{ sectionTitle }}</h1><p>Manage MAAK {{ section|replace({'-':' '}) }}.</p></div></div><div class="panel-card"><div class="empty-state compact"><h2>{{ sectionTitle }} workspace</h2><p>This administration module will be connected when its backend functionality is implemented.</p></div></div>
+{% endif %}
+{% endblock %}

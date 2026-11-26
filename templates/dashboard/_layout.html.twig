@@ -1,0 +1,29 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ sectionTitle }} — MAAK{% endblock %}
+{% block body %}
+<div class="dashboard-layout">
+    <aside class="dashboard-sidebar">
+        <a href="{{ path('app_home') }}" class="brand sidebar-brand"><span class="brand-mark">▤</span>MAAK<span class="brand-dot">.</span></a>
+        <div class="sidebar-caption">{{ roleName }} workspace</div>
+        <nav class="sidebar-nav">
+            {% for item in navigation %}
+                <a class="{{ section == item.section ? 'active' : '' }}" href="{{ path(item.route, item.params|default({})) }}">{{ item.label }}</a>
+            {% endfor %}
+        </nav>
+        <div class="sidebar-user">
+            <div class="user-avatar">{{ initial }}</div>
+            <div><strong>{{ displayName }}</strong><small>{{ roleName }}</small></div>
+            <a href="{{ path('app_logout') }}" title="Log out">↗</a>
+        </div>
+    </aside>
+    <main class="dashboard-main">
+        <header class="dashboard-topbar">
+            <a href="{{ path('app_home') }}" class="mobile-brand brand"><span class="brand-mark">▤</span>MAAK<span class="brand-dot">.</span></a>
+            <div class="topbar-spacer"></div>
+            {% if roleName != 'Admin' %}<a href="{{ path('app_courses') }}" class="topbar-browse">Explore courses ↗</a>{% endif %}
+            <span class="topbar-avatar">{{ initial }}</span>
+        </header>
+        <div class="dashboard-content">{% block dashboard_content %}{% endblock %}</div>
+    </main>
+</div>
+{% endblock %}

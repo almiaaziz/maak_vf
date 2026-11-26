@@ -1,0 +1,31 @@
+{% extends 'dashboard/_layout.html.twig' %}
+{% set roleName = 'Parent' %}
+{% set navigation = [
+    {section:'dashboard', label:'⌂ Dashboard', route:'app_parent_dashboard'},
+    {section:'children', label:'♧ Children', route:'app_parent_section', params:{section:'children'}},
+    {section:'courses', label:'▤ My Courses', route:'app_parent_section', params:{section:'courses'}},
+    {section:'orders', label:'▣ Orders & Payments', route:'app_parent_section', params:{section:'orders'}},
+    {section:'notifications', label:'♢ Notifications', route:'app_parent_section', params:{section:'notifications'}},
+    {section:'profile', label:'◎ Profile', route:'app_parent_section', params:{section:'profile'}},
+    {section:'settings', label:'⚙ Settings', route:'app_parent_section', params:{section:'settings'}}
+] %}
+{% block dashboard_content %}
+{% if section == 'dashboard' %}
+<div class="dashboard-heading"><div><p class="eyebrow">Your family space</p><h1>Good morning, {{ displayName }} 👋</h1><p>Here’s what is happening with your family’s learning.</p></div></div>
+<div class="dashboard-section-head"><div><h2>Your children</h2><p>Follow their individual learning journeys.</p></div><a href="{{ path('app_parent_section', {section:'children'}) }}" class="text-link">Manage children →</a></div>
+<div class="panel-card"><div class="empty-state compact"><span>♧</span><h2>Your children will appear here</h2><p>Child profiles and learning progress will be displayed once connected to the children module.</p></div></div>
+<div class="dashboard-section-head"><div><h2>Continue learning</h2><p>Pick up where your children left off.</p></div><a href="{{ path('app_parent_section', {section:'courses'}) }}" class="text-link">View all →</a></div>
+<div class="mini-course-list">{% for course in courses %}<div class="mini-course"><img src="{{ asset('images/maak/' ~ course.image) }}" alt="{{ course.title }}"><div><strong>{{ course.title }}</strong><small>{{ course.subject }}</small></div><a href="{{ path('app_learn', {courseId:course.id}) }}">Continue →</a></div>{% else %}<p>No purchased courses yet.</p>{% endfor %}</div>
+{% elseif section == 'child' %}
+<div class="dashboard-heading"><div><p class="eyebrow">Family management</p><h1>Child progress</h1><p>Child reference: {{ childId }}</p></div><a class="button button-outline" href="{{ path('app_parent_section', {section:'children'}) }}">← All children</a></div>
+{% elseif section == 'children' %}
+<div class="dashboard-heading"><div><p class="eyebrow">Family management</p><h1>My Children</h1><p>Manage profiles and follow their progress.</p></div></div>
+<div class="panel-card"><div class="empty-state compact"><h2>No child profiles available</h2><p>The children management module has not been connected yet.</p></div></div>
+{% elseif section == 'courses' %}
+<div class="dashboard-heading"><div><p class="eyebrow">Parent workspace</p><h1>My Courses</h1><p>Courses purchased for your family.</p></div><a class="button button-primary" href="{{ path('app_courses') }}">Explore courses</a></div>
+<div class="mini-course-list">{% for course in courses %}<div class="mini-course"><img src="{{ asset('images/maak/' ~ course.image) }}" alt="{{ course.title }}"><div><strong>{{ course.title }}</strong><small>{{ course.subject }}</small></div><a href="{{ path('app_learn', {courseId:course.id}) }}">Continue learning →</a></div>{% else %}<p>You haven’t purchased any courses yet.</p>{% endfor %}</div>
+{% else %}
+<div class="dashboard-heading"><div><p class="eyebrow">Parent workspace</p><h1>{{ sectionTitle }}</h1><p>Manage your MAAK {{ section|replace({'-':' '}) }}.</p></div></div>
+<div class="panel-card"><div class="empty-state compact"><h2>{{ sectionTitle }} workspace</h2><p>This module will be connected when its backend functionality is implemented.</p></div></div>
+{% endif %}
+{% endblock %}

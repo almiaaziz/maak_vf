@@ -1,0 +1,88 @@
+
+{% extends 'base.html.twig' %}
+
+{% block title %}Create a parent account — MAAK{% endblock %}
+
+{% block body %}
+
+<div class="auth-shell">
+
+    <a href="{{ path('app_home') }}" class="brand auth-brand">
+        <span class="brand-mark">▤</span>MAAK
+        <span class="brand-dot">.</span>
+    </a>
+
+    <div class="auth-card auth-card-wide">
+
+        <a class="back-link" href="{{ path('app_register') }}">
+            ← Choose account type
+        </a>
+
+        <p class="eyebrow">Join MAAK</p>
+
+        <h1>Create a parent account</h1>
+
+        <p class="auth-intro">
+            One account to manage your family’s learning.
+        </p>
+
+        {% for message in app.flashes('error') %}
+            <div class="alert-error">{{ message }}</div>
+        {% endfor %}
+
+        {% for message in app.flashes('success') %}
+            <div class="alert-success">{{ message }}</div>
+        {% endfor %}
+
+        {{ form_errors(form) }}
+
+        {{ form_start(form, {
+            attr: {
+                class: 'auth-form form-grid'
+            }
+        }) }}
+
+            {{ form_row(form.firstName) }}
+            {{ form_row(form.lastName) }}
+
+            <div class="full-field">
+                {{ form_row(form.email) }}
+            </div>
+
+            <div class="full-field">
+                {{ form_row(form.phone) }}
+            </div>
+
+            <div class="full-field">
+                {{ form_row(form.address) }}
+            </div>
+
+            {{ form_row(form.plainPassword) }}
+
+            <div class="full-field ">
+                {{ form_row(form.terms) }}
+            </div>
+
+            <button
+                class="button button-primary button-full button-lg full-field"
+                type="submit"
+            >
+                Create account <span>→</span>
+            </button>
+
+        {{ form_end(form) }}
+
+        <p class="auth-switch">
+            Already have an account?
+            <a href="{{ path('app_login') }}">Log in</a>
+        </p>
+
+    </div>
+
+    <p class="auth-legal">
+        Your information is protected and only used to manage your MAAK account.
+    </p>
+
+</div>
+
+{% endblock %}
