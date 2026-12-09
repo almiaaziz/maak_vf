@@ -1,0 +1,29 @@
+{% extends 'dashboard/_layout.html.twig' %}
+{% set roleName = 'Teacher' %}
+{% set navigation = [
+    {section:'dashboard', label:'⌂ Dashboard', route:'app_teacher_dashboard'},
+    {section:'courses', label:'▤ My Courses', route:'app_teacher_section', params:{section:'courses'}},
+    {section:'new-course', label:'＋ Create Course', route:'app_teacher_course_new'},
+    {section:'students', label:'♧ Students', route:'app_teacher_section', params:{section:'students'}},
+    {section:'sales', label:'▣ Sales', route:'app_teacher_section', params:{section:'sales'}},
+    {section:'notifications', label:'♢ Notifications', route:'app_teacher_section', params:{section:'notifications'}},
+    {section:'profile', label:'◎ Profile', route:'app_teacher_section', params:{section:'profile'}},
+    {section:'settings', label:'⚙ Settings', route:'app_teacher_section', params:{section:'settings'}}
+] %}
+{% block dashboard_content %}
+{% if section == 'dashboard' %}
+<div class="dashboard-heading"><div><p class="eyebrow">Creator studio</p><h1>Welcome back, {{ displayName }} 👋</h1><p>Here’s a snapshot of your teaching activity.</p></div><a class="button button-primary" href="{{ path('app_teacher_course_new') }}">＋ Create course</a></div>
+<div class="metric-grid"><div class="metric-card"><span>▤</span><small>Courses</small><strong>{{ courses|length }}</strong><em>Available in your catalogue</em></div><div class="metric-card"><span>◷</span><small>Verification</small><strong>{{ profile ? profile.verificationStatus|default('Not submitted') : 'Profile missing' }}</strong><em>Account verification status</em></div><div class="metric-card"><span>◎</span><small>University</small><strong>{{ profile and profile.university ? profile.university : 'Not provided' }}</strong><em>Academic information</em></div></div>
+<div class="dashboard-section-head"><div><h2>My courses</h2><p>Manage your published and draft courses.</p></div><a href="{{ path('app_teacher_section', {section:'courses'}) }}" class="text-link">View all →</a></div>
+<div class="mini-course-list">{% for course in courses|slice(0,3) %}<div class="mini-course"><img src="{{ asset('images/maak/' ~ course.image) }}" alt="{{ course.title }}"><div><strong>{{ course.title }}</strong><small>{{ course.subject }} · {{ course.lessonCount }} lessons</small></div></div>{% else %}<p>No courses are associated with this teacher yet.</p>{% endfor %}</div>
+{% elseif section == 'profile' %}
+<div class="dashboard-heading"><div><p class="eyebrow">Teacher account</p><h1>My Profile</h1><p>Your personal and academic information.</p></div></div>
+<div class="panel-card"><dl><dt>Name</dt><dd>{{ displayName }}</dd><dt>Email</dt><dd>{{ app.user.userIdentifier }}</dd><dt>University</dt><dd>{{ profile and profile.university ? profile.university : 'Not provided' }}</dd><dt>Field of study</dt><dd>{{ profile and profile.fieldOfStudy ? profile.fieldOfStudy : 'Not provided' }}</dd><dt>Academic degree</dt><dd>{{ profile and profile.academicDegree ? profile.academicDegree : 'Not provided' }}</dd><dt>Verification status</dt><dd>{{ profile ? profile.verificationStatus|default('Not submitted') : 'Profile missing' }}</dd></dl></div>
+{% elseif section == 'courses' %}
+<div class="dashboard-heading"><div><p class="eyebrow">Teacher workspace</p><h1>My Courses</h1><p>Manage your courses.</p></div><a class="button button-primary" href="{{ path('app_teacher_course_new') }}">＋ Create course</a></div>
+<div class="mini-course-list">{% for course in courses %}<div class="mini-course"><img src="{{ asset('images/maak/' ~ course.image) }}" alt="{{ course.title }}"><div><strong>{{ course.title }}</strong><small>{{ course.subject }}</small></div></div>{% else %}<p>No courses available.</p>{% endfor %}</div>
+{% else %}
+<div class="dashboard-heading"><div><p class="eyebrow">Teacher workspace</p><h1>{{ sectionTitle }}</h1><p>Manage your teaching {{ section|replace({'-':' '}) }}.</p></div></div>
+<div class="panel-card"><div class="empty-state compact"><h2>{{ sectionTitle }} workspace</h2><p>This module will be connected when its backend functionality is implemented.</p></div></div>
+{% endif %}
+{% endblock %}
