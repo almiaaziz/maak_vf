@@ -1,0 +1,423 @@
+{% extends 'dashboard/admin/_layout.html.twig' %}
+
+{% block dashboard_content %}
+    <div data-controller="confirm-modal">
+        {% include 'components/_flash.html.twig' %}
+
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow">Course moderation</p>
+                <h1>{{ course.title }}</h1>
+                <p>By {{ course.teacherName }} · {{ course.subject }} · {{ course.language }} · {{ course.priceFormatted }}</p>
+            </div>
+            <div class="child-progress-header-actions">
+                {% include 'components/_status_badge.html.twig' with {status: course.status} only %}
+                <a class="button button-outline" href="{{ path('app_admin_pending_courses') }}">← Moderation queue</a>
+                <a class="button button-outline" href="{{ path('app_admin_courses') }}">All courses</a>
+            </div>
+        </div>
+
+        <div class="verification-detail-grid">
+            <div>
+                <section class="panel-card">
+                    <h2>Course overview</h2>
+                    <p class="moderation-short-desc"><strong>{{ course.shortDescription }}</strong></p>
+                    <p class="moderation-course-desc">{{ course.description ? course.description|nl2br : 'No long description provided.' }}</p>
+
+                    <dl class="checkout-summary-rows">
+                        <div>
+                            <dt>Teacher</dt>
+                            <dd>
+                                {{ course.teacherName }} ({{ course.teacherUniversity }})
+                                {% if course.teacherVerified|default(false) %}
+                                    · <span class="badge badge-approved">Verified</span>
+                                {% else %}
+                                    · <span class="badge badge-neutral">Unverified</span>
+                                {% endif %}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Subject</dt>
+                            <dd>{{ course.subject }}</dd>
+                        </div>
+                        <div>
+                            <dt>School levels</dt>
+                            <dd>{{ course.schoolLevels is not empty ? course.schoolLevels|join(', ') : 'None assigned' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Language</dt>
+                            <dd>{{ course.language }}</dd>
+                        </div>
+                        <div>
+                            <dt>Price</dt>
+                            <dd>{{ course.priceFormatted }}</dd>
+                        </div>
+                        <div>
+                            <dt>Total duration</dt>
+                            <dd>{{ course.durationFormatted }}</dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section class="panel-card">
+                    <h2>Learning objectives</h2>
+                    {% if course.objectives is not empty %}
+                        <div class="objectives-grid">
+                            {% for objective in course.objectives %}
+                                <p><span>✓</span>{{ objective }}</p>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="muted">No learning objectives specified.</p>
+                    {% endif %}
+
+                    <h3 class="moderation-subheading">Prerequisites</h3>
+                    {% if course.prerequisites is defined and course.prerequisites is not empty %}
+                        <ul class="prerequisites-list">
+                            {% for prerequisite in course.prerequisites %}
+                                <li><span>•</span>{{ prerequisite }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="muted">No prerequisites specified.</p>
+                    {% endif %}
+                </section>
+
+                <section class="panel-card">
+                    <h2>Curriculum ({{ course.sections|length }} sections · {{ course.lessonCount }} lessons)</h2>
+                    {% if course.sections is not empty %}
+                        <div class="curriculum">
+                            {% for section in course.sections %}
+                                <details class="curriculum-section" open>
+                                    <summary>
+                                        <strong>{{ loop.index }}. {{ section.title }}</strong>
+                                        <span>{{ section.lessons|length }} {{ section.lessons|length == 1 ? 'lesson' : 'lessons' }} ⌄</span>
+                                    </summary>
+                                    <div class="lesson-list">
+                                        {% for lesson in section.lessons %}
+                                            {% set hasResource = lesson.resources is defined and lesson.resources is not empty %}
+                                            <details class="admin-lesson-accordion">
+                                                <summary class="admin-lesson-summary">
+                                                    <div class="lesson-row">
+                                                        <span class="lesson-type">
+                                                            {{ lesson.kind == 'VIDEO' ? '▷' : '▤' }}
+                                                        </span>
+                                                        <span class="admin-lesson-summary-title"><strong>{{ loop.index }}. {{ lesson.title }}</strong></span>
+                                                        <span class="lesson-kind-pill">{{ lesson.kind }}</span>
+                                                        {% if lesson.isFreePreview|default(false) %}
+                                                            <span class="preview-badge">Free preview</span>
+                                                        {% endif %}
+                                                        {% if hasResource %}
+                                                            <span class="admin-lesson-file-pill">File attached</span>
+                                                        {% endif %}
+                                                        <small>{{ lesson.duration }}</small>
+                                                        <span class="admin-lesson-chevron" aria-hidden="true">▾</span>
+                                                    </div>
+                                                </summary>
+
+                                                <div class="admin-lesson-body">
+                                                    <div class="admin-lesson-detail-meta">
+                                                        <span><strong>Title:</strong> {{ lesson.title }}</span>
+                                                        <span><strong>Kind:</strong> {{ lesson.kind }}</span>
+                                                        <span><strong>Duration:</strong> {{ lesson.duration }}</span>
+                                                        <span><strong>Access:</strong> {{ lesson.isFreePreview|default(false) ? 'Free preview' : 'Enrolled learners only' }}</span>
+                                                    </div>
+
+                                                    <div class="admin-lesson-desc-box">
+                                                        <p class="admin-lesson-desc-label">Lesson description &amp; content</p>
+                                                        {% if lesson.description %}
+                                                            <p class="admin-lesson-desc">{{ lesson.description|nl2br }}</p>
+                                                        {% else %}
+                                                            <p class="admin-lesson-desc muted">No description provided for this lesson.</p>
+                                                        {% endif %}
+                                                    </div>
+
+                                                    {% if hasResource %}
+                                                        {% for resource in lesson.resources %}
+                                                            {% set streamUrl = path('app_course_resource_stream', {id: resource.id}) %}
+                                                            {% set downloadUrl = path('app_course_resource_stream', {id: resource.id, download: 1}) %}
+                                                            <div class="admin-lesson-resource">
+                                                                <div class="admin-lesson-resource-header">
+                                                                    <div class="admin-lesson-resource-meta">
+                                                                        <span class="admin-resource-type-pill">{{ resource.kindLabel }}</span>
+                                                                        <strong>{{ resource.originalFilename }}</strong>
+                                                                        <span class="muted tiny">{{ resource.mimeType }} · {{ resource.formattedSize }}</span>
+                                                                    </div>
+                                                                    <div class="admin-lesson-resource-actions">
+                                                                        <a class="button button-sm button-outline" href="{{ streamUrl }}" target="_blank" rel="noopener">Open ↗</a>
+                                                                        <a class="button button-sm button-primary" href="{{ downloadUrl }}">Download</a>
+                                                                    </div>
+                                                                </div>
+
+                                                                {% if resource.isVideo %}
+                                                                    <video class="admin-video-preview" controls preload="metadata" src="{{ streamUrl }}">
+                                                                        Your browser does not support video playback.
+                                                                    </video>
+                                                                {% elseif resource.isPdf %}
+                                                                    <iframe
+                                                                        class="admin-pdf-preview"
+                                                                        src="{{ streamUrl }}"
+                                                                        title="PDF preview: {{ resource.originalFilename }}"
+                                                                    ></iframe>
+                                                                {% else %}
+                                                                    <p class="admin-resource-doc-note muted tiny">
+                                                                        Inline preview is unavailable for {{ resource.mimeType }} files. Use <strong>Open ↗</strong> or <strong>Download</strong> above to inspect this document.
+                                                                    </p>
+                                                                {% endif %}
+                                                            </div>
+                                                        {% endfor %}
+                                                    {% else %}
+                                                        <p class="admin-lesson-no-file">No file uploaded yet.</p>
+                                                    {% endif %}
+                                                </div>
+                                            </details>
+                                        {% else %}
+                                            <p class="muted tiny">No lessons in this section yet.</p>
+                                        {% endfor %}
+                                    </div>
+                                </details>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state compact">
+                            <h2>No curriculum sections yet</h2>
+                            <p>This course does not contain any sections or lessons.</p>
+                        </div>
+                    {% endif %}
+                </section>
+
+                <section class="panel-card">
+                    <h2>Moderation history</h2>
+                    {% if course.moderationHistory is not empty %}
+                        <div class="moderation-history-list">
+                            {% for entry in course.moderationHistory %}
+                                <article class="moderation-history-item">
+                                    <div class="moderation-history-top">
+                                        <div class="moderation-transitions">
+                                            {% include 'components/_status_badge.html.twig' with {status: entry.fromStatus} only %}
+                                            <span aria-hidden="true">→</span>
+                                            {% include 'components/_status_badge.html.twig' with {status: entry.toStatus} only %}
+                                            <strong class="moderation-action-name">{{ entry.action }}</strong>
+                                        </div>
+                                        <time datetime="{{ entry.createdAt|date('c') }}">{{ entry.createdAt|date('M j, Y · H:i') }}</time>
+                                    </div>
+                                    {% if entry.reason %}
+                                        <p class="moderation-history-reason">{{ entry.reason }}</p>
+                                    {% endif %}
+                                    <small class="muted">By {{ entry.adminName }}</small>
+                                </article>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state compact">
+                            <h2>No moderation history yet</h2>
+                            <p>Workflow transitions and moderator notes for this course will appear here.</p>
+                        </div>
+                    {% endif %}
+                </section>
+            </div>
+
+            <aside class="panel-card verification-decision-stack">
+                <h2>Moderation actions</h2>
+
+                {% if course.isDeleted|default(false) %}
+                    <p class="moderation-rejection-box">
+                        <strong>Archived / soft-deleted course (read-only):</strong>
+                        Moderation transitions are disabled because this course was archived or deleted by the teacher.
+                    </p>
+                {% endif %}
+
+                {% if course.canApprove %}
+                    <p class="muted">Approve this course for publication, request changes from the teacher, or reject it.</p>
+
+                    <form
+                        method="post"
+                        action="{{ path('app_admin_pending_course_approve', {id: course.id}) }}"
+                        data-action="submit->confirm-modal#confirm"
+                        data-confirm-title="Approve course?"
+                        data-confirm-message="Approve &quot;{{ course.title }}&quot; so it is ready to be published?"
+                        data-confirm-label="Approve course"
+                        data-confirm-variant="primary"
+                    >
+                        <input type="hidden" name="_token" value="{{ csrf_token('admin_course_approve_' ~ course.id) }}">
+                        <button type="submit" class="button button-primary button-full button-lg">
+                            Approve course ✓
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if course.canRequestChanges %}
+                    <div class="auth-divider"><span>REQUEST CHANGES</span></div>
+
+                    <form class="auth-form" method="post" action="{{ path('app_admin_pending_course_request_changes', {id: course.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('admin_course_changes_' ~ course.id) }}">
+
+                        {% include 'components/_form_field.html.twig' with {
+                            id: 'changes_reason',
+                            name: 'reason',
+                            label: 'Feedback for teacher',
+                            type: 'textarea',
+                            rows: 3,
+                            value: changesReason|default(''),
+                            placeholder: 'Specify what should be updated in the sections, lessons, or description...',
+                            maxlength: 500,
+                            required: true,
+                            error: changesError|default(null),
+                        } only %}
+
+                        <button type="submit" class="button button-outline button-full">
+                            Request changes
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if course.canReject %}
+                    <div class="auth-divider"><span>REJECT</span></div>
+
+                    <form
+                        class="auth-form"
+                        method="post"
+                        action="{{ path('app_admin_pending_course_reject', {id: course.id}) }}"
+                        data-action="submit->confirm-modal#confirm"
+                        data-confirm-title="Reject and archive course?"
+                        data-confirm-message="Reject &quot;{{ course.title }}&quot;? The course will be archived with your rejection reason."
+                        data-confirm-label="Reject course"
+                        data-confirm-variant="danger"
+                    >
+                        <input type="hidden" name="_token" value="{{ csrf_token('admin_course_reject_' ~ course.id) }}">
+
+                        {% include 'components/_form_field.html.twig' with {
+                            id: 'reject_reason',
+                            name: 'reason',
+                            label: 'Rejection reason',
+                            type: 'textarea',
+                            rows: 3,
+                            value: rejectReason|default(''),
+                            placeholder: 'Explain why this course cannot be published on MAAK...',
+                            maxlength: 500,
+                            required: true,
+                            error: rejectError|default(null),
+                        } only %}
+
+                        <button type="submit" class="button button-danger button-full">
+                            Reject course
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if course.canPublish %}
+                    <p class="muted">This course is ready to appear on the public marketplace.</p>
+                    <form
+                        method="post"
+                        action="{{ path('app_admin_pending_course_publish', {id: course.id}) }}"
+                        data-action="submit->confirm-modal#confirm"
+                        data-confirm-title="Publish course?"
+                        data-confirm-message="Publish &quot;{{ course.title }}&quot; so families can discover and buy it?"
+                        data-confirm-label="Publish course"
+                        data-confirm-variant="primary"
+                    >
+                        <input type="hidden" name="_token" value="{{ csrf_token('admin_course_publish_' ~ course.id) }}">
+                        <button type="submit" class="button button-primary button-full button-lg">
+                            Publish course ↗
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if course.canUnpublish %}
+                    <div class="auth-divider"><span>UNPUBLISH</span></div>
+
+                    <form
+                        class="auth-form"
+                        method="post"
+                        action="{{ path('app_admin_pending_course_unpublish', {id: course.id}) }}"
+                        data-action="submit->confirm-modal#confirm"
+                        data-confirm-title="Unpublish course?"
+                        data-confirm-message="Hide &quot;{{ course.title }}&quot; from the public catalogue?"
+                        data-confirm-label="Unpublish"
+                        data-confirm-variant="danger"
+                    >
+                        <input type="hidden" name="_token" value="{{ csrf_token('admin_course_unpublish_' ~ course.id) }}">
+
+                        {% include 'components/_form_field.html.twig' with {
+                            id: 'unpublish_reason',
+                            name: 'reason',
+                            label: 'Reason (optional)',
+                            type: 'textarea',
+                            rows: 2,
+                            value: '',
+                            placeholder: 'Optional note for the teacher...',
+                            maxlength: 500,
+                        } only %}
+
+                        <button type="submit" class="button button-outline button-full">
+                            Unpublish course
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if course.canSuspend %}
+                    <div class="auth-divider"><span>SUSPEND</span></div>
+
+                    <form
+                        class="auth-form"
+                        method="post"
+                        action="{{ path('app_admin_pending_course_suspend', {id: course.id}) }}"
+                        data-action="submit->confirm-modal#confirm"
+                        data-confirm-title="Suspend course?"
+                        data-confirm-message="Suspend &quot;{{ course.title }}&quot;? It will be removed from the catalogue until restored."
+                        data-confirm-label="Suspend course"
+                        data-confirm-variant="danger"
+                    >
+                        <input type="hidden" name="_token" value="{{ csrf_token('admin_course_suspend_' ~ course.id) }}">
+
+                        {% include 'components/_form_field.html.twig' with {
+                            id: 'suspend_reason',
+                            name: 'reason',
+                            label: 'Suspension reason (optional)',
+                            type: 'textarea',
+                            rows: 2,
+                            value: '',
+                            placeholder: 'Explain why the course is being suspended...',
+                            maxlength: 500,
+                        } only %}
+
+                        <button type="submit" class="button button-danger button-full">
+                            Suspend course
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if course.canRestore %}
+                    <p class="muted">This course is suspended. Restore it to unpublished status so it can be reviewed or republished.</p>
+                    <form
+                        method="post"
+                        action="{{ path('app_admin_pending_course_restore', {id: course.id}) }}"
+                        data-action="submit->confirm-modal#confirm"
+                        data-confirm-title="Restore suspended course?"
+                        data-confirm-message="Restore &quot;{{ course.title }}&quot; to unpublished status?"
+                        data-confirm-label="Restore course"
+                        data-confirm-variant="primary"
+                    >
+                        <input type="hidden" name="_token" value="{{ csrf_token('admin_course_restore_' ~ course.id) }}">
+                        <button type="submit" class="button button-primary button-full">
+                            Restore course
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if not course.canApprove and not course.canPublish and not course.canUnpublish and not course.canSuspend and not course.canRestore %}
+                    <p class="muted">No moderation transitions are available while the course status is {{ course.status|replace({'_': ' '})|lower }}.</p>
+                {% endif %}
+            </aside>
+        </div>
+
+        <dialog class="confirm-dialog" data-confirm-modal-target="dialog" aria-labelledby="confirm-dialog-title">
+            <h2 id="confirm-dialog-title" data-confirm-modal-target="title">Confirm action</h2>
+            <p data-confirm-modal-target="message">Are you sure?</p>
+            <div class="confirm-dialog-actions">
+                <button type="button" class="button button-outline" data-action="click->confirm-modal#cancel">Cancel</button>
+                <button type="button" class="button button-primary" data-confirm-modal-target="confirmButton" data-action="click->confirm-modal#proceed">Confirm</button>
+            </div>
+        </dialog>
+    </div>
+{% endblock %}

@@ -34,11 +34,23 @@
             {% if changesRequestedReason %}
                 <p>{{ changesRequestedReason }}</p>
             {% else %}
-                {# PLACEHOLDER: Replace with CourseModerationEvent.reason once the CourseModerationEvent entity is added. #}
-                <p>
-                    <em>[Placeholder: Moderation feedback from the last review event will appear here once CourseModerationEvent is connected.]</em>
-                </p>
+                <p>No specific note was attached. Review your curriculum and resubmit when ready.</p>
             {% endif %}
+        </div>
+    {% elseif statusValue == 'SUSPENDED' %}
+        <div class="rejection-reason-box" style="margin-bottom: 20px;" role="alert">
+            <strong>Course suspended by moderation</strong>
+            <p>{{ latestModerationReason ?: 'This course was suspended by an administrator.' }}</p>
+        </div>
+    {% elseif statusValue == 'ARCHIVED' and latestModerationEvent and latestModerationEvent.action == 'reject' %}
+        <div class="rejection-reason-box" style="margin-bottom: 20px;" role="alert">
+            <strong>Course rejected by moderation</strong>
+            <p>{{ latestModerationReason ?: 'This submission was rejected by an administrator.' }}</p>
+        </div>
+    {% elseif statusValue == 'UNPUBLISHED' and latestModerationReason %}
+        <div class="curriculum-feedback-box" role="status">
+            <strong>Unpublished by moderation</strong>
+            <p>{{ latestModerationReason }}</p>
         </div>
     {% elseif statusValue == 'PENDING_REVIEW' and course.submittedAt %}
         <div class="curriculum-submitted-banner" role="status">
@@ -129,6 +141,46 @@
                                         <p>{{ lesson.description }}</p>
                                     {% endif %}
                                     <small>{{ formattedLessonDuration }} ({{ lesson.durationSeconds }}s)</small>
+
+                                    {% set primaryResource = lesson.primaryResource %}
+                                    {% if primaryResource %}
+                                        {% set resourceUrl = path('app_course_resource_stream', {id: primaryResource.id}) %}
+                                        <div class="lesson-resource-box">
+                                            <div class="lesson-resource-header">
+                                                <div class="lesson-resource-info">
+                                                    <span class="lesson-resource-kind">{{ primaryResource.kind.label }}</span>
+                                                    <strong>{{ primaryResource.originalFilename }}</strong>
+                                                    <span class="muted tiny">({{ primaryResource.formattedSize }})</span>
+                                                </div>
+                                                <div class="lesson-resource-actions">
+                                                    <a href="{{ path('app_course_resource_stream', {id: primaryResource.id, download: 1}) }}" class="button button-sm button-outline">Download</a>
+                                                    <form method="post" action="{{ path('app_teacher_curriculum_lesson_resource_delete', {id: course.id, sectionId: section.id, lessonId: lesson.id}) }}">
+                                                        <input type="hidden" name="_token" value="{{ csrf_token('curriculum_lesson_resource_delete_' ~ lesson.id) }}">
+                                                        <button type="submit" class="button button-sm button-danger-outline">Remove file</button>
+                                                    </form>
+                                                </div>
+                                            </div>
+
+                                            {% if primaryResource.isVideo %}
+                                                <video class="lesson-video-preview" controls preload="metadata" src="{{ resourceUrl }}">
+                                                    Your browser does not support video playback.
+                                                </video>
+                                            {% elseif primaryResource.isPdf %}
+                                                <details class="lesson-resource-details">
+                                                    <summary>Preview PDF ({{ primaryResource.originalFilename }})</summary>
+                                                    <iframe
+                                                        class="lesson-pdf-preview"
+                                                        src="{{ resourceUrl }}"
+                                                        title="PDF preview: {{ primaryResource.originalFilename }}"
+                                                    ></iframe>
+                                                </details>
+                                            {% else %}
+                                                <p class="muted tiny" style="margin: 6px 0 0;">
+                                                    <a href="{{ resourceUrl }}" target="_blank" rel="noopener">Open file in browser ↗</a>
+                                                </p>
+                                            {% endif %}
+                                        </div>
+                                    {% endif %}
                                 </div>
 
                                 <div class="curriculum-section-actions">
@@ -175,6 +227,7 @@
                                 <form
                                     class="auth-form form-grid"
                                     method="post"
+                                    enctype="multipart/form-data"
                                     action="{{ path('app_teacher_curriculum_lesson_edit', {id: course.id, sectionId: section.id, lessonId: lesson.id}) }}"
                                 >
                                     <input type="hidden" name="_token" value="{{ csrf_token('curriculum_lesson_edit_' ~ lesson.id) }}">
@@ -229,6 +282,27 @@
                                         class: 'full-field',
                                     } only %}
 
+                                    {% include 'components/_form_field.html.twig' with {
+                                        id: 'edit_file_' ~ lesson.id,
+                                        name: 'resourceFile',
+                                        label: primaryResource ? 'Replace lesson file' : 'Upload lesson file',
+                                        type: 'file',
+                                        accept: '.mp4,.webm,.ogv,.mov,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.odp,.txt,.csv,.rtf',
+                                        optional: true,
+                                        class: 'full-field',
+                                        help: 'Videos (MP4, WebM, OGG, MOV) up to 200 MB; PDF or documents up to 20 MB.',
+                                    } only %}
+
+                                    {% if primaryResource %}
+                                        {% include 'components/_form_field.html.twig' with {
+                                            id: 'edit_remove_file_' ~ lesson.id,
+                                            name: 'removeResource',
+                                            label: 'Remove current uploaded file (' ~ primaryResource.originalFilename ~ ')',
+                                            type: 'checkbox',
+                                            class: 'full-field',
+                                        } only %}
+                                    {% endif %}
+
                                     <div class="full-field child-form-actions">
                                         <button type="submit" class="button button-sm button-primary">Save lesson changes</button>
                                     </div>
@@ -257,6 +331,7 @@
                     <form
                         class="auth-form form-grid"
                         method="post"
+                        enctype="multipart/form-data"
                         action="{{ path('app_teacher_curriculum_lesson_add', {id: course.id, sectionId: section.id}) }}"
                     >
                         <input type="hidden" name="_token" value="{{ csrf_token('curriculum_lesson_add_' ~ section.id) }}">
@@ -307,6 +382,17 @@
                             label: 'Free preview (allow learners to preview before buying)',
                             type: 'checkbox',
                             class: 'full-field',
+                        } only %}
+
+                        {% include 'components/_form_field.html.twig' with {
+                            id: 'add_file_' ~ section.id,
+                            name: 'resourceFile',
+                            label: 'Lesson file (video, PDF or document)',
+                            type: 'file',
+                            accept: '.mp4,.webm,.ogv,.mov,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.odp,.txt,.csv,.rtf',
+                            optional: true,
+                            class: 'full-field',
+                            help: 'Videos (MP4, WebM, OGG, MOV) up to 200 MB; PDF or documents up to 20 MB.',
                         } only %}
 
                         <div class="full-field child-form-actions">
@@ -363,4 +449,42 @@
             </button>
         </form>
     </div>
+
+    <section class="panel-card" aria-labelledby="teacher-moderation-history-heading">
+        <div class="teacher-panel-head">
+            <div>
+                <h2 id="teacher-moderation-history-heading">Moderation history</h2>
+                <p class="muted tiny">Every workflow status transition and moderator note recorded for this course.</p>
+            </div>
+        </div>
+
+        {% if moderationHistory is defined and moderationHistory is not empty %}
+            <div class="moderation-history-list">
+                {% for entry in moderationHistory %}
+                    <article class="moderation-history-item">
+                        <div class="moderation-history-top">
+                            <div class="moderation-transitions">
+                                {% include 'components/_status_badge.html.twig' with {status: entry.fromStatus.value} only %}
+                                <span aria-hidden="true">→</span>
+                                {% include 'components/_status_badge.html.twig' with {status: entry.toStatus.value} only %}
+                                <strong class="moderation-action-name">{{ entry.actionLabel }}</strong>
+                            </div>
+                            <time datetime="{{ entry.createdAt|date('c') }}">{{ entry.createdAt|date('M j, Y · H:i') }}</time>
+                        </div>
+                        {% if entry.reason %}
+                            <p class="moderation-history-reason">{{ entry.reason }}</p>
+                        {% endif %}
+                        <small class="muted">
+                            By {{ entry.admin ? (entry.admin.displayName ?: 'MAAK Admin') : 'Teacher' }}
+                        </small>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state compact">
+                <h2>No moderation events yet</h2>
+                <p>Status changes will appear here once you submit this course for review.</p>
+            </div>
+        {% endif %}
+    </section>
 {% endblock %}

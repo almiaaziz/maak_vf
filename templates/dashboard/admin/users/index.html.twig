@@ -1,0 +1,179 @@
+{% extends 'dashboard/admin/_layout.html.twig' %}
+
+{% block dashboard_content %}
+    <div data-controller="confirm-modal">
+        {% include 'components/_flash.html.twig' %}
+
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow">Platform users</p>
+                <h1>Users</h1>
+                <p>Search, filter, create, edit, suspend, reactivate, or soft-delete platform accounts.</p>
+            </div>
+            <a class="button button-primary" href="{{ path('app_admin_users_new') }}">＋ Add user</a>
+        </div>
+
+        <div class="panel-card">
+            <form class="admin-filter-bar" method="get" action="{{ path('app_admin_users') }}">
+                <label class="admin-search-input">
+                    <span class="sr-only">Search users</span>
+                    <input
+                        type="search"
+                        name="q"
+                        value="{{ searchQuery }}"
+                        placeholder="Search by name or email..."
+                    >
+                </label>
+
+                <label class="admin-filter-select">
+                    <span class="sr-only">Filter by role</span>
+                    <select name="role">
+                        <option value="">All roles</option>
+                        {% for roleValue, roleLabel in {'ROLE_PARENT': 'Parent', 'ROLE_TEACHER': 'Teacher', 'ROLE_ADMIN': 'Admin'} %}
+                            <option value="{{ roleValue }}" {% if selectedRole == roleValue %}selected{% endif %}>{{ roleLabel }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <label class="admin-filter-select">
+                    <span class="sr-only">Filter by status</span>
+                    <select name="status">
+                        <option value="">All statuses</option>
+                        {% for statusOption in ['ACTIVE', 'PENDING_VERIFICATION', 'SUSPENDED', 'DELETED'] %}
+                            <option value="{{ statusOption }}" {% if selectedStatus == statusOption %}selected{% endif %}>
+                                {{ statusOption|replace({'_': ' '})|lower|capitalize }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <button type="submit" class="button button-primary">Filter</button>
+                {% if searchQuery or selectedRole or selectedStatus %}
+                    <a class="button button-outline" href="{{ path('app_admin_users') }}">Clear</a>
+                {% endif %}
+            </form>
+
+            {% if users is not empty %}
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Role</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                                <th class="text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for userItem in users %}
+                                {% set fullName = userItem.fullName %}
+                                {% set isSuspended = userItem.status == 'SUSPENDED' %}
+                                <tr>
+                                    <td>
+                                        <div class="teacher-course-cell">
+                                            <strong>{{ fullName }}</strong>
+                                            {% if userItem.isSuperAdmin %}
+                                                <small class="muted">Super admin</small>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td>{{ userItem.email }}</td>
+                                    <td>
+                                        <span class="role-pill role-pill-{{ userItem.role|replace({'ROLE_': ''})|lower }}">
+                                            {{ userItem.roleLabel }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% include 'components/_status_badge.html.twig' with {status: userItem.status} only %}
+                                    </td>
+                                    <td>{{ userItem.createdAt ? userItem.createdAt|date('M j, Y') : '—' }}</td>
+                                    <td class="text-right">
+                                        <div class="teacher-table-actions">
+                                            <a class="button button-sm button-outline" href="{{ path('app_admin_users_edit', {id: userItem.id}) }}">Edit</a>
+
+                                            <form
+                                                method="post"
+                                                action="{{ path('app_admin_users_toggle_status', {id: userItem.id}) }}"
+                                                data-action="submit->confirm-modal#confirm"
+                                                data-confirm-title="{{ isSuspended ? 'Reactivate user?' : 'Suspend user?' }}"
+                                                data-confirm-message="{{ isSuspended ? ('Reactivate ' ~ fullName ~ ' so they can log in again?') : ('Suspend ' ~ fullName ~ '? They will not be able to sign in while suspended.') }}"
+                                                data-confirm-label="{{ isSuspended ? 'Reactivate' : 'Suspend' }}"
+                                                data-confirm-variant="{{ isSuspended ? 'primary' : 'danger' }}"
+                                            >
+                                                <input type="hidden" name="_token" value="{{ csrf_token('admin_user_status_' ~ userItem.id) }}">
+                                                <button
+                                                    type="submit"
+                                                    class="button button-sm button-outline"
+                                                    {% if not userItem.canSuspendOrReactivate %}
+                                                        disabled
+                                                        aria-disabled="true"
+                                                        title="{{ userItem.suspendGuardReason }}"
+                                                    {% endif %}
+                                                >
+                                                    {{ isSuspended ? 'Reactivate' : 'Suspend' }}
+                                                </button>
+                                            </form>
+
+                                            <form
+                                                method="post"
+                                                action="{{ path('app_admin_users_delete', {id: userItem.id}) }}"
+                                                data-action="submit->confirm-modal#confirm"
+                                                data-confirm-title="Soft-delete user?"
+                                                data-confirm-message="Soft-delete {{ fullName }} ({{ userItem.email }})? They will no longer be able to log in."
+                                                data-confirm-label="Delete"
+                                                data-confirm-variant="danger"
+                                            >
+                                                <input type="hidden" name="_token" value="{{ csrf_token('admin_user_delete_' ~ userItem.id) }}">
+                                                <button
+                                                    type="submit"
+                                                    class="button button-sm button-danger-outline"
+                                                    {% if not userItem.canDelete %}
+                                                        disabled
+                                                        aria-disabled="true"
+                                                        title="{{ userItem.deleteGuardReason }}"
+                                                    {% endif %}
+                                                >
+                                                    Delete
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {% include 'components/_pagination.html.twig' with {
+                    currentPage: currentPage,
+                    totalPages: totalPages,
+                    totalItems: totalItems,
+                    route: 'app_admin_users',
+                    routeParams: {
+                        q: searchQuery ?: null,
+                        role: selectedRole ?: null,
+                        status: selectedStatus ?: null,
+                    }|filter(v => v is not null),
+                } only %}
+            {% else %}
+                <div class="empty-state compact">
+                    <span>♧</span>
+                    <h2>No matching users</h2>
+                    <p>Try adjusting your search query or role/status filters.</p>
+                    <a class="button button-outline" href="{{ path('app_admin_users') }}">Clear filters</a>
+                </div>
+            {% endif %}
+        </div>
+
+        <dialog class="confirm-dialog" data-confirm-modal-target="dialog" aria-labelledby="confirm-dialog-title">
+            <h2 id="confirm-dialog-title" data-confirm-modal-target="title">Confirm action</h2>
+            <p data-confirm-modal-target="message">Are you sure?</p>
+            <div class="confirm-dialog-actions">
+                <button type="button" class="button button-outline" data-action="click->confirm-modal#cancel">Cancel</button>
+                <button type="button" class="button button-primary" data-confirm-modal-target="confirmButton" data-action="click->confirm-modal#proceed">Confirm</button>
+            </div>
+        </dialog>
+    </div>
+{% endblock %}

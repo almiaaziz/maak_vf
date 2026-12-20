@@ -1,0 +1,62 @@
+{% extends 'dashboard/admin/_layout.html.twig' %}
+
+{% block dashboard_content %}
+    {% include 'components/_flash.html.twig' %}
+
+    <div class="dashboard-heading">
+        <div>
+            <p class="eyebrow">Moderation queue</p>
+            <h1>Teacher verification</h1>
+            <p>Review pending university enrollment proofs submitted by teachers.</p>
+        </div>
+        {% include 'components/_status_badge.html.twig' with {status: 'PENDING', label: pendingTeachers|length ~ ' pending'} only %}
+    </div>
+
+    <div class="panel-card">
+        {% if pendingTeachers is not empty %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Teacher</th>
+                            <th>University</th>
+                            <th>Field of study</th>
+                            <th>Date submitted</th>
+                            <th>Status</th>
+                            <th class="text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in pendingTeachers %}
+                            <tr>
+                                <td>
+                                    <div class="teacher-course-cell">
+                                        <strong>{{ item.fullName }}</strong>
+                                        <small>{{ item.email }}</small>
+                                    </div>
+                                </td>
+                                <td>{{ item.university ?: '—' }}</td>
+                                <td>{{ item.fieldOfStudy ?: '—' }}</td>
+                                <td>{{ item.submittedAt ? item.submittedAt|date('M j, Y') : '—' }}</td>
+                                <td>
+                                    {% include 'components/_status_badge.html.twig' with {status: item.verificationStatus} only %}
+                                </td>
+                                <td class="text-right">
+                                    <a class="button button-sm button-primary" href="{{ path('app_admin_teacher_verification_show', {id: item.id}) }}">
+                                        Review proof →
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state compact">
+                <span>✓</span>
+                <h2>No pending verifications</h2>
+                <p>All submitted teacher verification requests have been reviewed.</p>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

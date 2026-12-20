@@ -3457,3 +3457,373 @@ h1, h2, h3, h4, .brand {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   Admin Dashboard Action Queue & Placeholder Pill (.theme-admin)
+   ========================================================================== */
+.theme-admin .admin-placeholder-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  margin-right: 4px;
+  border-radius: 999px;
+  background: var(--maak-lavender-soft);
+  color: #4c3cb8;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.theme-admin .admin-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.theme-admin .admin-panel-head h2 {
+  margin: 0 0 3px;
+  font-size: 17px;
+}
+
+.theme-admin .admin-panel-head p {
+  margin: 0;
+}
+
+.theme-admin .admin-action-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.theme-admin .admin-action-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 13px 15px;
+  border: 1px solid var(--maak-border);
+  border-left: 4px solid var(--maak-lavender);
+  border-radius: var(--maak-radius-sm);
+  background: #ffffff;
+}
+
+.theme-admin .admin-action-info {
+  flex: 1;
+  min-width: 220px;
+}
+
+.theme-admin .admin-action-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.theme-admin .admin-action-title-row strong {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.theme-admin .admin-action-info p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* ============================================================
+   Teacher Lesson Resource Preview (Curriculum Builder)
+   ============================================================ */
+.theme-teacher .lesson-resource-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--maak-border, #e2e8f0);
+  border-radius: var(--maak-radius-sm, 10px);
+  background: #f8fafc;
+}
+
+.theme-teacher .lesson-resource-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.theme-teacher .lesson-resource-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.theme-teacher .lesson-resource-kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.theme-teacher .lesson-resource-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.theme-teacher .lesson-video-preview {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+  max-height: 260px;
+  margin-top: 10px;
+  border-radius: 8px;
+  background: #0f172a;
+}
+
+.theme-teacher .lesson-resource-details {
+  margin-top: 8px;
+}
+
+.theme-teacher .lesson-resource-details summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teacher-accent, #0f766e);
+}
+
+.theme-teacher .lesson-pdf-preview {
+  display: block;
+  width: 100%;
+  height: 360px;
+  margin-top: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+/* ============================================================
+   Admin Read-Only Course & Lesson Content Viewer (.theme-admin)
+   ============================================================ */
+.theme-admin .admin-lesson-accordion {
+  border: 1px solid var(--maak-border, #e2e8f0);
+  border-radius: var(--maak-radius-sm, 10px);
+  background: #ffffff;
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.theme-admin .admin-lesson-accordion + .admin-lesson-accordion {
+  margin-top: 10px;
+}
+
+.theme-admin .admin-lesson-accordion:hover {
+  border-color: #b8b0ee;
+  box-shadow: 0 4px 14px rgba(76, 60, 184, 0.08);
+}
+
+.theme-admin .admin-lesson-accordion[open] {
+  border-color: #a59ae8;
+}
+
+.theme-admin .admin-lesson-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 12px 14px;
+  transition: background-color 0.15s ease;
+}
+
+.theme-admin .admin-lesson-summary::-webkit-details-marker {
+  display: none;
+}
+
+.theme-admin .admin-lesson-summary:hover {
+  background: #f5f3ff;
+}
+
+.theme-admin .admin-lesson-summary:focus-visible {
+  outline: 2px solid #4c3cb8;
+  outline-offset: -2px;
+}
+
+.theme-admin .admin-lesson-summary .lesson-row {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: 100%;
+}
+
+.theme-admin .admin-lesson-summary-title {
+  flex: 1;
+  min-width: 160px;
+}
+
+.theme-admin .admin-lesson-file-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.theme-admin .admin-lesson-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #4c3cb8;
+  font-size: 13px;
+  font-weight: 700;
+  transition: transform 0.18s ease, background-color 0.15s ease;
+}
+
+.theme-admin .admin-lesson-accordion[open] .admin-lesson-chevron {
+  transform: rotate(180deg);
+  background: #4c3cb8;
+  color: #ffffff;
+}
+
+.theme-admin .admin-lesson-body {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--maak-border, #e2e8f0);
+  background: #fbfcfe;
+}
+
+.theme-admin .admin-lesson-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.theme-admin .admin-lesson-desc-box {
+  margin-top: 10px;
+}
+
+.theme-admin .admin-lesson-desc-label {
+  margin: 0 0 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.theme-admin .admin-lesson-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.theme-admin .admin-lesson-resource {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #dbe4f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.theme-admin .admin-lesson-resource-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.theme-admin .admin-lesson-resource-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.theme-admin .admin-resource-type-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--maak-lavender-soft, #ede9fe);
+  color: #4c3cb8;
+}
+
+.theme-admin .admin-lesson-resource-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.theme-admin .admin-video-preview {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  margin-top: 10px;
+  border-radius: 8px;
+  background: #0f172a;
+}
+
+.theme-admin .admin-resource-details {
+  margin-top: 10px;
+}
+
+.theme-admin .admin-resource-details summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4c3cb8;
+}
+
+.theme-admin .admin-pdf-preview {
+  display: block;
+  width: 100%;
+  height: 440px;
+  margin-top: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.theme-admin .admin-resource-doc-note {
+  margin: 8px 0 0;
+}
+
+.theme-admin .admin-lesson-no-file {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px dashed #cbd5e1;
+  background: #f8fafc;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}

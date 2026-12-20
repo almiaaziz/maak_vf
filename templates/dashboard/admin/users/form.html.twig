@@ -1,0 +1,74 @@
+{% extends 'dashboard/admin/_layout.html.twig' %}
+
+{% block dashboard_content %}
+    {% include 'components/_flash.html.twig' %}
+
+    <div class="dashboard-heading">
+        <div>
+            <p class="eyebrow">Platform users</p>
+            <h1>{{ isEdit ? 'Edit user' : 'Add user' }}</h1>
+            <p>{{ isEdit ? 'Update account details, role assignment, or password.' : 'Create a new parent, teacher, or admin account with a temporary password.' }}</p>
+        </div>
+        <div class="child-progress-header-actions">
+            {% if isEdit and targetUser %}
+                {% include 'components/_status_badge.html.twig' with {status: targetUser.deletedAt ? 'DELETED' : targetUser.status} only %}
+            {% endif %}
+            <a class="button button-outline" href="{{ path('app_admin_users') }}">← Back to users</a>
+        </div>
+    </div>
+
+    <div class="panel-card child-form-card">
+        {{ form_start(userForm, {attr: {class: 'auth-form form-grid', novalidate: 'novalidate'}}) }}
+            {{ form_errors(userForm) }}
+
+            <div class="form-field {{ userForm.firstName.vars.errors|length > 0 ? 'has-error' : '' }}">
+                {{ form_label(userForm.firstName) }}
+                {{ form_widget(userForm.firstName) }}
+                {{ form_errors(userForm.firstName) }}
+            </div>
+
+            <div class="form-field {{ userForm.lastName.vars.errors|length > 0 ? 'has-error' : '' }}">
+                {{ form_label(userForm.lastName) }}
+                {{ form_widget(userForm.lastName) }}
+                {{ form_errors(userForm.lastName) }}
+            </div>
+
+            <div class="form-field {{ userForm.email.vars.errors|length > 0 ? 'has-error' : '' }}">
+                {{ form_label(userForm.email) }}
+                {{ form_widget(userForm.email) }}
+                {{ form_errors(userForm.email) }}
+            </div>
+
+            <div class="form-field {{ userForm.role.vars.errors|length > 0 ? 'has-error' : '' }}">
+                {{ form_label(userForm.role) }}
+                {{ form_widget(userForm.role) }}
+                {{ form_errors(userForm.role) }}
+            </div>
+
+            <div class="form-field full-field {{ userForm.isSuperAdmin.vars.errors|length > 0 ? 'has-error' : '' }}">
+                <label class="form-check">
+                    {{ form_widget(userForm.isSuperAdmin) }}
+                    <span>{{ userForm.isSuperAdmin.vars.label }}</span>
+                </label>
+                <p class="form-help">Applies when Role is Admin. The last active super administrator cannot be suspended or deleted.</p>
+                {{ form_errors(userForm.isSuperAdmin) }}
+            </div>
+
+            <div class="form-field full-field {{ userForm.temporaryPassword.vars.errors|length > 0 ? 'has-error' : '' }}">
+                {{ form_label(userForm.temporaryPassword) }}
+                {{ form_widget(userForm.temporaryPassword) }}
+                <p class="form-help">
+                    {{ isEdit ? 'Leave blank to keep the existing password (minimum 8 characters if changed).' : 'Share this temporary password with the user so they can sign in.' }}
+                </p>
+                {{ form_errors(userForm.temporaryPassword) }}
+            </div>
+
+            <div class="full-field child-form-actions">
+                <a class="button button-outline" href="{{ path('app_admin_users') }}">Cancel</a>
+                <button class="button button-primary" type="submit">
+                    {{ isEdit ? 'Save changes →' : 'Create user →' }}
+                </button>
+            </div>
+        {{ form_end(userForm) }}
+    </div>
+{% endblock %}

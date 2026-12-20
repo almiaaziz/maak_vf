@@ -3,8 +3,10 @@
 namespace App\Service;
 
 use App\Entity\Course;
+use App\Entity\CourseModerationEvent;
 use App\Entity\TeacherProfile;
 use App\Enum\CourseStatus;
+use App\Repository\CourseModerationEventRepository;
 use App\Repository\CourseRepository;
 use App\Repository\CourseSectionRepository;
 use App\Repository\LessonRepository;
@@ -29,6 +31,7 @@ final readonly class CourseManager
         private CourseRepository $courses,
         private CourseSectionRepository $sections,
         private LessonRepository $lessons,
+        private CourseModerationEventRepository $moderationEvents,
         private Filesystem $filesystem,
         private CurriculumManager $curriculumManager,
         private TeacherStatsProvider $statsProvider,
@@ -115,7 +118,7 @@ final readonly class CourseManager
             $totalLessons += $lessonCount;
             $totalDurationSeconds += $course->getTotalDurationSeconds();
 
-            $reason = $this->getLastChangesRequestedReason($course);
+            $reason = $this->getLastModerationReason($course);
             $currency = $course->getCurrency() ?? 'TND';
             $priceMinor = $course->getPriceMinor() ?? 0;
 
@@ -134,9 +137,17 @@ final readonly class CourseManager
                 $needsAttention[] = [
                     'course' => $course,
                     'issueType' => 'changes_requested',
-                    'message' => $reason ?? '[Placeholder: Moderation feedback from CourseModerationEvent will appear here.]',
-                    'isPlaceholderReason' => $reason === null,
+                    'message' => $reason ?? 'Moderation requested changes on this course.',
+                    'isPlaceholderReason' => false,
                     'actionLabel' => 'Fix & resubmit →',
+                ];
+            } elseif ($status === CourseStatus::SUSPENDED) {
+                $needsAttention[] = [
+                    'course' => $course,
+                    'issueType' => 'changes_requested',
+                    'message' => $reason ?? 'Course suspended by moderation.',
+                    'isPlaceholderReason' => false,
+                    'actionLabel' => 'View history →',
                 ];
             } elseif ($status === CourseStatus::DRAFT && $lessonCount === 0) {
                 $needsAttention[] = [
@@ -207,7 +218,9 @@ final readonly class CourseManager
 
     private function resolveFallbackCoverImage(Course $course): string
     {
-        $text = strtolower(trim(($course->getTitle() ?? '').' '.($course->getLanguage() ?? '')));
+        $text = strtolower(trim(
+            ($course->getSubject()?->getName() ?? '').' '.($course->getTitle() ?? '').' '.($course->getLanguage() ?? '')
+        ));
         if (str_contains($text, 'physics') || str_contains($text, 'chem') || str_contains($text, 'bio')) {
             return 'course-science.jpg';
         }
@@ -333,7 +346,12 @@ final readonly class CourseManager
             throw new \DomainException(implode(' ', $blockers));
         }
 
-        $this->courseModerationWorkflow->apply($course, 'submit_for_review');
+        $isResubmission = $course->getStatus() === CourseStatus::CHANGES_REQUESTED;
+        $this->courseModerationWorkflow->apply($course, 'submit_for_review', [
+            'admin' => null,
+            'action' => $isResubmission ? 'resubmit_for_review' : 'submit_for_review',
+            'reason' => null,
+        ]);
 
         $now = new \DateTimeImmutable();
         $course->setSubmittedAt($now);
@@ -384,17 +402,47 @@ final readonly class CourseManager
             return null;
         }
 
-        // PLACEHOLDER: Query CourseModerationEventRepository once the CourseModerationEvent entity is implemented:
-        // find the latest CourseModerationEvent for $course with toStatus = CourseStatus::CHANGES_REQUESTED
-        // ordered by createdAt DESC, and return $event?->getReason().
-        return null;
+        $event = $this->moderationEvents->findLatestForCourseAndStatus($course, CourseStatus::CHANGES_REQUESTED);
+
+        return $event?->getReason();
+    }
+
+    public function getLastModerationReason(Course $course): ?string
+    {
+        if (!in_array($course->getStatus(), [
+            CourseStatus::CHANGES_REQUESTED,
+            CourseStatus::SUSPENDED,
+            CourseStatus::UNPUBLISHED,
+            CourseStatus::ARCHIVED,
+        ], true)) {
+            return null;
+        }
+
+        $event = $this->moderationEvents->findLatestForCourse($course);
+        if (!$event instanceof CourseModerationEvent) {
+            return null;
+        }
+
+        return $event->getReason();
+    }
+
+    /**
+     * @return list<CourseModerationEvent>
+     */
+    public function getModerationHistory(Course $course): array
+    {
+        return $this->moderationEvents->findForCourse($course);
     }
 
     public function archive(Course $course): void
     {
         $now = new \DateTimeImmutable();
         if ($this->courseModerationWorkflow->can($course, 'archive')) {
-            $this->courseModerationWorkflow->apply($course, 'archive');
+            $this->courseModerationWorkflow->apply($course, 'archive', [
+                'admin' => null,
+                'action' => 'archive',
+                'reason' => null,
+            ]);
         } else {
             $course->setStatus(CourseStatus::ARCHIVED);
         }

@@ -301,15 +301,24 @@ final readonly class TeacherStatsProvider
         $priceMinor = $course->getPriceMinor() ?? 0;
         $currency = $course->getCurrency() ?? 'TND';
         $divisor = $currency === 'TND' ? 1000 : 100;
+        $subject = $course->getSubject();
+        $levelNames = [];
+        foreach ($course->getLevels() as $level) {
+            $levelName = $level->getName();
+            if ($levelName !== null && $levelName !== '') {
+                $levelNames[] = $levelName;
+            }
+        }
 
         return [
             'id' => $course->getId(),
             'title' => $course->getTitle(),
             'subtitle' => $course->getShortDescription(),
             'description' => $course->getDescription(),
-            // PLACEHOLDER: Subject & SchoolLevel entities are not implemented on Course yet.
-            'subject' => null,
-            'level' => null,
+            'subject' => $subject?->getName(),
+            'subjectId' => $subject?->getId(),
+            'levels' => $levelNames,
+            'level' => $levelNames !== [] ? implode(' · ', $levelNames) : null,
             'language' => $course->getLanguage(),
             'teacher' => $teacherName,
             'teacherId' => $teacherId,

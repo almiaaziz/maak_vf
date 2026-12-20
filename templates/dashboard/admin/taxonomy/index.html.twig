@@ -1,0 +1,123 @@
+{% extends 'dashboard/admin/_layout.html.twig' %}
+
+{% block dashboard_content %}
+    {% include 'components/_flash.html.twig' %}
+
+    <div class="dashboard-heading">
+        <div>
+            <p class="eyebrow">{{ taxonomyEyebrow }}</p>
+            <h1>{{ taxonomyTitle }}</h1>
+            <p>Add, rename, activate/deactivate, and reorder {{ taxonomyTitle|lower }}.</p>
+        </div>
+    </div>
+
+    <div class="panel-card">
+        <h2>Add {{ itemLabel|lower }}</h2>
+        <form class="curriculum-add-section-form" method="post" action="{{ path(addRoute) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token(csrfPrefix ~ '_add') }}">
+            <input type="text" name="name" placeholder="e.g. {{ samplePlaceholder }}" required maxlength="255">
+            {% if isSchoolLevel %}
+                <input type="text" name="code" placeholder="Code (e.g. PRIMARY_1_6)" maxlength="64">
+                <span class="admin-filter-select">
+                    <select name="cycle" aria-label="School cycle">
+                        {% for cycle in cycles %}
+                            <option value="{{ cycle.value }}">{{ cycle.label }}</option>
+                        {% endfor %}
+                    </select>
+                </span>
+            {% endif %}
+            <button type="submit" class="button button-primary">＋ Add {{ itemLabel|lower }}</button>
+        </form>
+    </div>
+
+    <div class="panel-card">
+        {% if items is not empty %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Order</th>
+                            <th>Name</th>
+                            {% if isSchoolLevel %}
+                                <th>Code</th>
+                                <th>Cycle</th>
+                            {% endif %}
+                            <th>Status</th>
+                            <th class="text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                            <tr data-controller="toggle">
+                                <td><span class="taxonomy-order-badge">#{{ item.position }}</span></td>
+                                <td>
+                                    <strong>{{ item.name }}</strong>
+                                    <div class="curriculum-inline-form" data-toggle-target="panel" hidden>
+                                        <form class="curriculum-add-section-form" method="post" action="{{ path(editRoute, {id: item.id}) }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token(csrfPrefix ~ '_edit_' ~ item.id) }}">
+                                            <input type="text" name="name" value="{{ item.name }}" required maxlength="255">
+                                            {% if isSchoolLevel %}
+                                                <input type="text" name="code" value="{{ item.code }}" placeholder="Code" maxlength="64">
+                                                <span class="admin-filter-select">
+                                                    <select name="cycle" aria-label="School cycle">
+                                                        {% for cycle in cycles %}
+                                                            <option value="{{ cycle.value }}" {% if item.cycle.value == cycle.value %}selected{% endif %}>{{ cycle.label }}</option>
+                                                        {% endfor %}
+                                                    </select>
+                                                </span>
+                                            {% endif %}
+                                            <button type="submit" class="button button-sm button-primary">Save</button>
+                                        </form>
+                                    </div>
+                                </td>
+                                {% if isSchoolLevel %}
+                                    <td><code>{{ item.code }}</code></td>
+                                    <td><span class="tag">{{ item.cycle.label }}</span></td>
+                                {% endif %}
+                                <td>
+                                    {% include 'components/_status_badge.html.twig' with {status: item.isActive ? 'ACTIVE' : 'INACTIVE'} only %}
+                                </td>
+                                <td class="text-right">
+                                    <div class="teacher-table-actions">
+                                        <button
+                                            type="button"
+                                            class="button button-sm button-outline"
+                                            data-action="click->toggle#toggle"
+                                            aria-expanded="false"
+                                        >
+                                            Edit
+                                        </button>
+
+                                        <form method="post" action="{{ path(toggleRoute, {id: item.id}) }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token(csrfPrefix ~ '_toggle_' ~ item.id) }}">
+                                            <button type="submit" class="button button-sm button-outline">
+                                                {{ item.isActive ? 'Deactivate' : 'Activate' }}
+                                            </button>
+                                        </form>
+
+                                        <form method="post" action="{{ path(moveRoute, {id: item.id}) }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token(csrfPrefix ~ '_move_' ~ item.id) }}">
+                                            <input type="hidden" name="direction" value="up">
+                                            <button type="submit" class="button button-sm button-outline" {% if loop.first %}disabled{% endif %} title="Move up">↑</button>
+                                        </form>
+
+                                        <form method="post" action="{{ path(moveRoute, {id: item.id}) }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token(csrfPrefix ~ '_move_' ~ item.id) }}">
+                                            <input type="hidden" name="direction" value="down">
+                                            <button type="submit" class="button button-sm button-outline" {% if loop.last %}disabled{% endif %} title="Move down">↓</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state compact">
+                <h2>No {{ taxonomyTitle|lower }} configured</h2>
+                <p>Add your first {{ itemLabel|lower }} above.</p>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

@@ -2,17 +2,24 @@
 
 namespace App\DataFixtures;
 
+use App\Entity\AdminProfile;
 use App\Entity\Course;
+use App\Entity\CourseModerationEvent;
 use App\Entity\CourseSection;
 use App\Entity\Lesson;
 use App\Entity\ParentProfile;
+use App\Entity\SchoolLevel;
+use App\Entity\Setting;
+use App\Entity\Subject;
 use App\Entity\TeacherProfile;
 use App\Entity\User;
 use App\Enum\AccountStatus;
 use App\Enum\CourseStatus;
 use App\Enum\LessonKind;
+use App\Enum\SchoolCycle;
 use App\Enum\UserRole;
 use App\Enum\VerificationStatus;
+use App\Service\CourseResourceStorage;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -45,8 +52,12 @@ final class DemoAccountFixtures extends Fixture
     public const DEV_ONLY_PARENT_EMAIL = 'parent.demo@maak.local';
     public const DEV_ONLY_PARENT_PASSWORD = 'DevOnly!ParentDemo123';
 
+    public const DEV_ONLY_ADMIN_EMAIL = 'admin.demo@maak.local';
+    public const DEV_ONLY_ADMIN_PASSWORD = 'DevOnly!AdminDemo123';
+
     public function __construct(
         private readonly UserPasswordHasherInterface $passwordHasher,
+        private readonly CourseResourceStorage $resourceStorage,
         #[Autowire('%kernel.environment%')]
         private readonly string $environment,
     ) {}
@@ -136,24 +147,148 @@ final class DemoAccountFixtures extends Fixture
             now: $now,
         );
 
+        $adminProfile = $this->findOrCreateAdminAccount(
+            manager: $manager,
+            email: self::DEV_ONLY_ADMIN_EMAIL,
+            devOnlyPlainPassword: self::DEV_ONLY_ADMIN_PASSWORD,
+            displayName: 'MAAK Admin',
+            isSuperAdmin: true,
+            now: $now,
+        );
+
+        $subjects = $this->seedSubjects($manager);
+        $schoolLevels = $this->seedSchoolLevels($manager);
+        $this->seedSettings($manager, $now);
+
         // Amira (teacher.verified@maak.local): one course in each workflow state + 2 PUBLISHED courses
-        $this->seedTeacherWorkflowCourses($manager, $amira, $now);
+        $this->seedTeacherWorkflowCourses($manager, $amira, $adminProfile, $subjects, $schoolLevels, $now);
 
         // Other verified teachers: remaining 4 MarketplaceCatalog courses as PUBLISHED (6 published total)
-        $this->seedOtherTeachersPublishedCourses($manager, $yassine, $ines, $now);
+        $this->seedOtherTeachersPublishedCourses($manager, $yassine, $ines, $adminProfile, $subjects, $schoolLevels, $now);
 
         $manager->flush();
     }
 
+    /**
+     * @return array<string, Subject>
+     */
+    private function seedSubjects(ObjectManager $manager): array
+    {
+        $names = [
+            'Mathematics',
+            'Physics',
+            'Chemistry',
+            'Biology',
+            'English',
+            'French',
+            'Arabic',
+            'Computer Science',
+        ];
+
+        $repo = $manager->getRepository(Subject::class);
+        $map = [];
+
+        foreach ($names as $index => $name) {
+            $subject = $repo->findOneBy(['name' => $name]);
+            if (!$subject instanceof Subject) {
+                $subject = (new Subject())
+                    ->setName($name)
+                    ->setPosition($index + 1)
+                    ->setIsActive(true);
+                $manager->persist($subject);
+            }
+            $map[$name] = $subject;
+        }
+
+        return $map;
+    }
+
+    private function seedSettings(ObjectManager $manager, \DateTimeImmutable $now): void
+    {
+        $defaults = [
+            'platform_name' => 'MAAK',
+            'support_email' => 'hello@maak.tn',
+            'default_currency' => 'TND',
+            'max_students_per_parent' => '3',
+            'commission_rate_percent' => '15',
+            'maintenance_mode' => 'false',
+        ];
+
+        $repo = $manager->getRepository(Setting::class);
+        foreach ($defaults as $key => $value) {
+            if ($repo->findOneBy(['key' => $key]) instanceof Setting) {
+                continue;
+            }
+
+            $setting = (new Setting())
+                ->setKey($key)
+                ->updateValue($value, null, $now);
+            $manager->persist($setting);
+        }
+    }
+
+    /**
+     * @return array<string, SchoolLevel>
+     */
+    private function seedSchoolLevels(ObjectManager $manager): array
+    {
+        $specs = [
+            [
+                'code' => 'PRIMARY_1_6',
+                'name' => 'Primary (Grades 1-6)',
+                'cycle' => SchoolCycle::PRIMARY,
+                'position' => 1,
+            ],
+            [
+                'code' => 'MIDDLE_7_9',
+                'name' => 'Middle school (Grades 7-9)',
+                'cycle' => SchoolCycle::PREPARATORY,
+                'position' => 2,
+            ],
+        ];
+
+        $repo = $manager->getRepository(SchoolLevel::class);
+        $map = [];
+
+        foreach ($specs as $spec) {
+            $level = $repo->findOneBy(['code' => $spec['code']]);
+            if (!$level instanceof SchoolLevel) {
+                $level = (new SchoolLevel())
+                    ->setCode($spec['code'])
+                    ->setName($spec['name'])
+                    ->setCycle($spec['cycle'])
+                    ->setPosition($spec['position'])
+                    ->setIsActive(true);
+                $manager->persist($level);
+            }
+            $map[$spec['code']] = $level;
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param array<string, Subject> $subjects
+     * @param array<string, SchoolLevel> $schoolLevels
+     */
     private function seedTeacherWorkflowCourses(
         ObjectManager $manager,
         TeacherProfile $amira,
+        AdminProfile $adminProfile,
+        array $subjects,
+        array $schoolLevels,
         \DateTimeImmutable $now,
     ): void {
+        $primary = $schoolLevels['PRIMARY_1_6'];
+        $middle = $schoolLevels['MIDDLE_7_9'];
+        $math = $subjects['Mathematics'];
+
         // 1. DRAFT empty (no sections, no lessons — shows in "Needs attention" card)
         $this->createCourseIfMissing(
             manager: $manager,
             teacher: $amira,
+            subject: $math,
+            levels: [$primary],
             title: 'Mental Math & Number Sense (Blank Draft)',
             shortDescription: 'Quick mental calculation tricks for primary learners.',
             description: 'Work-in-progress draft ready for curriculum structure and recorded exercises.',
@@ -170,6 +305,8 @@ final class DemoAccountFixtures extends Fixture
         $this->createCourseIfMissing(
             manager: $manager,
             teacher: $amira,
+            subject: $math,
+            levels: [$middle],
             title: 'Linear Equations & Functions Workshop',
             shortDescription: 'Master first-degree equations, graphs, and real-world word problems.',
             description: 'Guided video walk-throughs and printable problem sheets designed to make linear functions intuitive.',
@@ -201,9 +338,11 @@ final class DemoAccountFixtures extends Fixture
         );
 
         // 3. PENDING_REVIEW (submitted, 2 sections, 4 lessons)
-        $this->createCourseIfMissing(
+        $trigCourse = $this->createCourseIfMissing(
             manager: $manager,
             teacher: $amira,
+            subject: $math,
+            levels: [$middle],
             title: 'Trigonometry Bootcamp for Exam Prep',
             shortDescription: 'Master sine, cosine, and tangent with clear visual triangles.',
             description: 'Focused exam preparation covering right-triangle ratios, core identities, and timed revision exercises.',
@@ -234,11 +373,18 @@ final class DemoAccountFixtures extends Fixture
             now: $now,
             submittedAt: $now->modify('-2 days'),
         );
+        $this->seedModerationEventsIfEmpty($trigCourse, [
+            [CourseStatus::DRAFT, CourseStatus::PENDING_REVIEW, 'submit_for_review', null, null, $now->modify('-6 days')],
+            [CourseStatus::PENDING_REVIEW, CourseStatus::CHANGES_REQUESTED, 'request_changes', 'Please include a mock exam drill PDF in section 2 and enable a free preview lesson.', $adminProfile, $now->modify('-4 days')],
+            [CourseStatus::CHANGES_REQUESTED, CourseStatus::PENDING_REVIEW, 'resubmit_for_review', null, null, $now->modify('-2 days')],
+        ]);
 
         // 4. CHANGES_REQUESTED (appears in "Needs attention")
-        $this->createCourseIfMissing(
+        $probCourse = $this->createCourseIfMissing(
             manager: $manager,
             teacher: $amira,
+            subject: $math,
+            levels: [$primary, $middle],
             title: 'Probability & Counting Basics',
             shortDescription: 'Understand tree diagrams, outcomes, and chance step by step.',
             description: 'Introductory probability lessons with visual examples and practice drills for primary and middle school (Grades 1-9) students.',
@@ -269,11 +415,17 @@ final class DemoAccountFixtures extends Fixture
             now: $now,
             submittedAt: $now->modify('-5 days'),
         );
+        $this->seedModerationEventsIfEmpty($probCourse, [
+            [CourseStatus::DRAFT, CourseStatus::PENDING_REVIEW, 'submit_for_review', null, null, $now->modify('-5 days')],
+            [CourseStatus::PENDING_REVIEW, CourseStatus::CHANGES_REQUESTED, 'request_changes', 'Add clear worked tree-diagram answers to the PDF sheet before publishing.', $adminProfile, $now->modify('-3 days')],
+        ]);
 
         // 5 & 6. Two PUBLISHED courses (matching Amira's MarketplaceCatalog entries)
-        $this->createCourseIfMissing(
+        $algebraCourse = $this->createCourseIfMissing(
             manager: $manager,
             teacher: $amira,
+            subject: $math,
+            levels: [$middle],
             title: 'Algebra Essentials: From Basics to Confidence',
             shortDescription: 'Make equations feel simple with clear explanations, guided exercises and exam-ready practice.',
             description: 'Step-by-step algebra lessons helping learners simplify expressions, factor polynomials, and solve exam equations with confidence.',
@@ -294,10 +446,13 @@ final class DemoAccountFixtures extends Fixture
             submittedAt: $now->modify('-14 days'),
             publishedAt: $now->modify('-12 days'),
         );
+        $this->seedPublishedHistoryIfEmpty($algebraCourse, $adminProfile, $now->modify('-14 days'), $now->modify('-12 days'));
 
-        $this->createCourseIfMissing(
+        $geometryCourse = $this->createCourseIfMissing(
             manager: $manager,
             teacher: $amira,
+            subject: $math,
+            levels: [$primary, $middle],
             title: 'Geometry Workshop: Shapes & Proofs',
             shortDescription: 'A visual route to geometry concepts, formulas and problem solving.',
             description: 'Clear visual proofs, angle rules, and area/perimeter workshops designed to build spatial reasoning.',
@@ -318,11 +473,14 @@ final class DemoAccountFixtures extends Fixture
             submittedAt: $now->modify('-10 days'),
             publishedAt: $now->modify('-8 days'),
         );
+        $this->seedPublishedHistoryIfEmpty($geometryCourse, $adminProfile, $now->modify('-10 days'), $now->modify('-8 days'));
 
         // 7. ARCHIVED course (soft-deleted + ARCHIVED status)
         $this->createCourseIfMissing(
             manager: $manager,
             teacher: $amira,
+            subject: $math,
+            levels: [$primary],
             title: 'Arithmetic Foundations (2024 Edition)',
             shortDescription: 'Older syllabus edition replaced by Geometry Workshop.',
             description: 'Archived 2024 introductory mathematics revision pack.',
@@ -351,16 +509,28 @@ final class DemoAccountFixtures extends Fixture
         );
     }
 
+    /**
+     * @param array<string, Subject> $subjects
+     * @param array<string, SchoolLevel> $schoolLevels
+     */
     private function seedOtherTeachersPublishedCourses(
         ObjectManager $manager,
         TeacherProfile $yassine,
         TeacherProfile $ines,
+        AdminProfile $adminProfile,
+        array $subjects,
+        array $schoolLevels,
         \DateTimeImmutable $now,
     ): void {
+        $primary = $schoolLevels['PRIMARY_1_6'];
+        $middle = $schoolLevels['MIDDLE_7_9'];
+
         // Yassine Trabelsi: 2 PUBLISHED MarketplaceCatalog courses
-        $this->createCourseIfMissing(
+        $physicsCourse = $this->createCourseIfMissing(
             manager: $manager,
             teacher: $yassine,
+            subject: $subjects['Physics'],
+            levels: [$middle],
             title: 'Physics Made Simple: Motion & Energy',
             shortDescription: 'Explore the ideas behind motion, forces and energy through approachable lessons.',
             description: 'Real-world physics demonstrations, force diagrams, and guided formula applications for middle school (Grades 7-9) learners.',
@@ -381,10 +551,13 @@ final class DemoAccountFixtures extends Fixture
             submittedAt: $now->modify('-18 days'),
             publishedAt: $now->modify('-15 days'),
         );
+        $this->seedPublishedHistoryIfEmpty($physicsCourse, $adminProfile, $now->modify('-18 days'), $now->modify('-15 days'));
 
-        $this->createCourseIfMissing(
+        $chemCourse = $this->createCourseIfMissing(
             manager: $manager,
             teacher: $yassine,
+            subject: $subjects['Chemistry'],
+            levels: [$middle],
             title: 'Chemistry Foundations: Matter & Reactions',
             shortDescription: 'Understand atoms, elements and reactions with visual examples and practice.',
             description: 'Build clear intuition for atomic structure, chemical equations, and stoichiometry problems.',
@@ -405,11 +578,14 @@ final class DemoAccountFixtures extends Fixture
             submittedAt: $now->modify('-16 days'),
             publishedAt: $now->modify('-14 days'),
         );
+        $this->seedPublishedHistoryIfEmpty($chemCourse, $adminProfile, $now->modify('-16 days'), $now->modify('-14 days'));
 
         // Inès Mansour: 2 PUBLISHED MarketplaceCatalog courses
-        $this->createCourseIfMissing(
+        $englishCourse = $this->createCourseIfMissing(
             manager: $manager,
             teacher: $ines,
+            subject: $subjects['English'],
+            levels: [$primary, $middle],
             title: 'Everyday English for Young Learners',
             shortDescription: 'Build useful vocabulary and speaking confidence one lesson at a time.',
             description: 'Engaging English dialogues, essential grammar patterns, and reading practice tailored for primary and middle school (Grades 1-9) students.',
@@ -430,10 +606,13 @@ final class DemoAccountFixtures extends Fixture
             submittedAt: $now->modify('-11 days'),
             publishedAt: $now->modify('-9 days'),
         );
+        $this->seedPublishedHistoryIfEmpty($englishCourse, $adminProfile, $now->modify('-11 days'), $now->modify('-9 days'));
 
-        $this->createCourseIfMissing(
+        $frenchCourse = $this->createCourseIfMissing(
             manager: $manager,
             teacher: $ines,
+            subject: $subjects['French'],
+            levels: [$primary, $middle],
             title: 'French Grammar with Confidence',
             shortDescription: 'Clear French grammar lessons and practical writing exercises.',
             description: 'Master agreement rules, verb tenses, and structured paragraph writing with clear examples.',
@@ -454,6 +633,7 @@ final class DemoAccountFixtures extends Fixture
             submittedAt: $now->modify('-7 days'),
             publishedAt: $now->modify('-6 days'),
         );
+        $this->seedPublishedHistoryIfEmpty($frenchCourse, $adminProfile, $now->modify('-7 days'), $now->modify('-6 days'));
     }
 
     /**
@@ -489,6 +669,7 @@ final class DemoAccountFixtures extends Fixture
     }
 
     /**
+     * @param list<SchoolLevel> $levels
      * @param list<string> $objectives
      * @param list<string> $prerequisites
      * @param list<array{
@@ -499,6 +680,8 @@ final class DemoAccountFixtures extends Fixture
     private function createCourseIfMissing(
         ObjectManager $manager,
         TeacherProfile $teacher,
+        Subject $subject,
+        array $levels,
         string $title,
         string $shortDescription,
         string $description,
@@ -512,19 +695,29 @@ final class DemoAccountFixtures extends Fixture
         ?\DateTimeImmutable $submittedAt = null,
         ?\DateTimeImmutable $publishedAt = null,
         ?\DateTimeImmutable $deletedAt = null,
-    ): void {
+    ): Course {
         if ($teacher->getId() !== null) {
             $existing = $manager->getRepository(Course::class)->findOneBy([
                 'teacher' => $teacher,
                 'title' => $title,
             ]);
             if ($existing instanceof Course) {
-                return;
+                if ($existing->getSubject() === null) {
+                    $existing->setSubject($subject);
+                }
+                if ($existing->getLevels()->isEmpty()) {
+                    foreach ($levels as $level) {
+                        $existing->addLevel($level);
+                    }
+                }
+
+                return $existing;
             }
         }
 
         $course = (new Course())
             ->setTeacher($teacher)
+            ->setSubject($subject)
             ->setTitle($title)
             ->setShortDescription($shortDescription)
             ->setDescription($description)
@@ -538,6 +731,10 @@ final class DemoAccountFixtures extends Fixture
             ->setPublishedAt($publishedAt)
             ->setDeletedAt($deletedAt)
             ->setCreatedAt($now);
+
+        foreach ($levels as $level) {
+            $course->addLevel($level);
+        }
 
         foreach ($sectionsSpec as $sectionIndex => $sectionData) {
             $section = (new CourseSection())
@@ -556,6 +753,10 @@ final class DemoAccountFixtures extends Fixture
                     ->setCreatedAt($now);
 
                 $section->addLesson($lesson);
+
+                if ($lesson->getKind() === LessonKind::DOCUMENT && $lesson->getResources()->isEmpty()) {
+                    $this->resourceStorage->createSamplePdfResource($lesson, $title);
+                }
             }
 
             $course->addSection($section);
@@ -563,6 +764,43 @@ final class DemoAccountFixtures extends Fixture
 
         $course->calculateDuration();
         $manager->persist($course);
+
+        return $course;
+    }
+
+    /**
+     * @param list<array{0: CourseStatus, 1: CourseStatus, 2: string, 3: ?string, 4: ?AdminProfile, 5: \DateTimeImmutable}> $specs
+     */
+    private function seedModerationEventsIfEmpty(Course $course, array $specs): void
+    {
+        if (!$course->getModerationHistory()->isEmpty()) {
+            return;
+        }
+
+        foreach ($specs as [$from, $to, $action, $reason, $admin, $createdAt]) {
+            CourseModerationEvent::recordEvent(
+                course: $course,
+                fromStatus: $from,
+                toStatus: $to,
+                action: $action,
+                reason: $reason,
+                admin: $admin,
+                createdAt: $createdAt,
+            );
+        }
+    }
+
+    private function seedPublishedHistoryIfEmpty(
+        Course $course,
+        AdminProfile $adminProfile,
+        \DateTimeImmutable $submittedAt,
+        \DateTimeImmutable $publishedAt,
+    ): void {
+        $this->seedModerationEventsIfEmpty($course, [
+            [CourseStatus::DRAFT, CourseStatus::PENDING_REVIEW, 'submit_for_review', null, null, $submittedAt],
+            [CourseStatus::PENDING_REVIEW, CourseStatus::APPROVED, 'approve', 'Approved by course moderation.', $adminProfile, $submittedAt->modify('+1 day')],
+            [CourseStatus::APPROVED, CourseStatus::PUBLISHED, 'publish', 'Published to marketplace catalogue.', $adminProfile, $publishedAt],
+        ]);
     }
 
     private function findOrCreateTeacherAccount(
@@ -643,6 +881,40 @@ final class DemoAccountFixtures extends Fixture
 
         $manager->persist($user);
         $manager->persist($profile);
+    }
+
+    private function findOrCreateAdminAccount(
+        ObjectManager $manager,
+        string $email,
+        string $devOnlyPlainPassword,
+        string $displayName,
+        bool $isSuperAdmin,
+        \DateTimeImmutable $now,
+    ): AdminProfile {
+        $existingUser = $manager->getRepository(User::class)->findOneBy(['email' => $email]);
+        if ($existingUser instanceof User) {
+            $existingProfile = $manager->getRepository(AdminProfile::class)->findOneBy(['user' => $existingUser]);
+            if ($existingProfile instanceof AdminProfile) {
+                return $existingProfile;
+            }
+        }
+
+        $user = $existingUser instanceof User
+            ? $existingUser
+            : $this->buildActiveUser($email, UserRole::ROLE_ADMIN, $devOnlyPlainPassword, $now);
+
+        $profile = (new AdminProfile())
+            ->setUser($user)
+            ->setDisplayName($displayName)
+            ->setMfaEnabled(false)
+            ->setIsSuperAdmin($isSuperAdmin);
+
+        if (!$existingUser instanceof User) {
+            $manager->persist($user);
+        }
+        $manager->persist($profile);
+
+        return $profile;
     }
 
     private function buildActiveUser(

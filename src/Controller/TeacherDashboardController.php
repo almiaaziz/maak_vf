@@ -16,6 +16,7 @@ use App\Form\TeacherVerificationType;
 use App\Repository\TeacherProfileRepository;
 use App\Security\Voter\CourseVoter;
 use App\Service\CourseManager;
+use App\Service\CourseResourceStorage;
 use App\Service\CurriculumManager;
 use App\Service\TeacherProfileManager;
 use App\Service\TeacherStatsProvider;
@@ -37,6 +38,7 @@ final class TeacherDashboardController extends AbstractController
         private readonly TeacherProfileRepository $profiles,
         private readonly CourseManager $courseManager,
         private readonly CurriculumManager $curriculumManager,
+        private readonly CourseResourceStorage $resourceStorage,
         private readonly TeacherStatsProvider $statsProvider,
     ) {}
 
@@ -191,6 +193,8 @@ final class TeacherDashboardController extends AbstractController
             'courseForm' => $form,
             'course' => $course,
             'isEdit' => true,
+            'latestModerationReason' => $this->courseManager->getLastModerationReason($course),
+            'moderationHistory' => $this->courseManager->getModerationHistory($course),
         ]);
     }
 
@@ -227,6 +231,8 @@ final class TeacherDashboardController extends AbstractController
             throw $this->createNotFoundException('Course not found.');
         }
 
+        $moderationHistory = $this->courseManager->getModerationHistory($course);
+
         return $this->render('dashboard/teacher/curriculum.html.twig', [
             ...$this->teacherViewContext('courses', 'Curriculum — '.$course->getTitle()),
             'course' => $course,
@@ -235,6 +241,9 @@ final class TeacherDashboardController extends AbstractController
             'canSubmitForReview' => $this->courseManager->canSubmitForReview($course),
             'submissionBlockers' => $this->courseManager->getSubmissionBlockers($course),
             'changesRequestedReason' => $this->courseManager->getLastChangesRequestedReason($course),
+            'latestModerationReason' => $this->courseManager->getLastModerationReason($course),
+            'latestModerationEvent' => $moderationHistory[0] ?? null,
+            'moderationHistory' => $moderationHistory,
         ]);
     }
 
@@ -335,6 +344,16 @@ final class TeacherDashboardController extends AbstractController
                 $request->request->getBoolean('isFreePreview'),
             );
             $this->addFlash('success', sprintf('Lesson "%s" added.', $lesson->getTitle()));
+
+            $uploadedFile = $request->files->get('resourceFile');
+            if ($uploadedFile instanceof UploadedFile) {
+                try {
+                    $resource = $this->resourceStorage->attachUploadedFile($lesson, $uploadedFile, replaceExisting: true);
+                    $this->addFlash('success', sprintf('Uploaded "%s" for lesson "%s".', $resource->getOriginalFilename(), $lesson->getTitle()));
+                } catch (\InvalidArgumentException|\RuntimeException $uploadException) {
+                    $this->addFlash('error', $uploadException->getMessage());
+                }
+            }
         } catch (\InvalidArgumentException $exception) {
             $this->addFlash('error', $exception->getMessage());
         }
@@ -367,6 +386,22 @@ final class TeacherDashboardController extends AbstractController
                 $durationSeconds,
                 $request->request->getBoolean('isFreePreview'),
             );
+
+            $uploadedFile = $request->files->get('resourceFile');
+            if ($uploadedFile instanceof UploadedFile) {
+                try {
+                    $resource = $this->resourceStorage->attachUploadedFile($lesson, $uploadedFile, replaceExisting: true);
+                    $this->addFlash('success', sprintf('Uploaded "%s" for lesson "%s".', $resource->getOriginalFilename(), $lesson->getTitle()));
+                } catch (\InvalidArgumentException|\RuntimeException $uploadException) {
+                    $this->addFlash('error', $uploadException->getMessage());
+                }
+            } elseif ($request->request->getBoolean('removeResource')) {
+                $this->resourceStorage->removeAllForLesson($lesson, flush: true);
+                $this->addFlash('success', sprintf('Lesson "%s" updated and its attached file was removed.', $lesson->getTitle()));
+
+                return $this->redirectToRoute('app_teacher_course_curriculum', ['id' => $course->getId()]);
+            }
+
             $this->addFlash('success', sprintf('Lesson "%s" updated.', $lesson->getTitle()));
         } catch (\InvalidArgumentException $exception) {
             $this->addFlash('error', $exception->getMessage());
@@ -389,6 +424,34 @@ final class TeacherDashboardController extends AbstractController
 
         $this->curriculumManager->deleteLesson($course, $section, $lesson);
         $this->addFlash('success', 'Lesson deleted.');
+
+        return $this->redirectToRoute('app_teacher_course_curriculum', ['id' => $course->getId()]);
+    }
+
+    #[IsGranted(CourseVoter::EDIT, subject: 'course')]
+    #[Route('/courses/{id}/curriculum/sections/{sectionId}/lessons/{lessonId}/resource/delete', name: 'curriculum_lesson_resource_delete', requirements: ['id' => '\d+', 'sectionId' => '\d+', 'lessonId' => '\d+'], methods: ['POST'])]
+    public function removeCurriculumLessonResource(
+        Course $course,
+        #[MapEntity(id: 'sectionId')] CourseSection $section,
+        #[MapEntity(id: 'lessonId')] Lesson $lesson,
+        Request $request,
+    ): Response {
+        if (!$this->isCsrfTokenValid('curriculum_lesson_resource_delete_'.$lesson->getId(), $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException('Invalid CSRF token.');
+        }
+
+        if (
+            $course->isDeleted()
+            || $section->isDeleted()
+            || $lesson->isDeleted()
+            || $section->getCourse()?->getId() !== $course->getId()
+            || $lesson->getSection()?->getId() !== $section->getId()
+        ) {
+            throw $this->createNotFoundException('Lesson not found in this course section.');
+        }
+
+        $this->resourceStorage->removeAllForLesson($lesson, flush: true);
+        $this->addFlash('success', sprintf('Attached file removed from "%s".', $lesson->getTitle()));
 
         return $this->redirectToRoute('app_teacher_course_curriculum', ['id' => $course->getId()]);
     }
@@ -468,7 +531,7 @@ final class TeacherDashboardController extends AbstractController
             $changesRequestedReasons = [];
             foreach ($context['courses'] as $course) {
                 if ($course->getId() !== null) {
-                    $changesRequestedReasons[$course->getId()] = $this->courseManager->getLastChangesRequestedReason($course);
+                    $changesRequestedReasons[$course->getId()] = $this->courseManager->getLastModerationReason($course);
                 }
             }
 

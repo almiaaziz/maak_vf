@@ -3,6 +3,11 @@
 namespace App\Form;
 
 use App\Entity\Course;
+use App\Entity\SchoolLevel;
+use App\Entity\Subject;
+use App\Repository\SchoolLevelRepository;
+use App\Repository\SubjectRepository;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
@@ -16,24 +21,6 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 class CourseType extends AbstractType
 {
-    // TEMPORARY: Replace with EntityType::class once the Subject entity is created.
-    public const TEMPORARY_SUBJECTS = [
-        'Mathematics' => 'Mathematics',
-        'Physics' => 'Physics',
-        'Chemistry' => 'Chemistry',
-        'Biology' => 'Biology',
-        'English' => 'English',
-        'French' => 'French',
-        'Computer Science' => 'Computer Science',
-        'Programming' => 'Programming',
-    ];
-
-    // TEMPORARY: Replace with EntityType::class once the SchoolLevel entity is created.
-    public const TEMPORARY_LEVELS = [
-        'Primary (Grades 1-6)' => 'Primary (Grades 1-6)',
-        'Middle school (Grades 7-9)' => 'Middle school (Grades 7-9)',
-    ];
-
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
@@ -120,22 +107,71 @@ class CourseType extends AbstractType
                     ),
                 ],
             ])
-            // TEMPORARY unmapped field until Subject entity exists.
-            ->add('subject', ChoiceType::class, [
-                'label' => 'Subject (temporary list)',
-                'mapped' => false,
-                'choices' => self::TEMPORARY_SUBJECTS,
+            ->add('subject', EntityType::class, [
+                'class' => Subject::class,
+                'label' => 'Subject',
+                'placeholder' => 'Select a subject',
+                'choice_label' => 'name',
+                'query_builder' => static function (SubjectRepository $repository) use ($options) {
+                    $course = $options['data'] ?? null;
+                    $currentSubjectId = $course instanceof Course ? $course->getSubject()?->getId() : null;
+
+                    $qb = $repository->createQueryBuilder('s')
+                        ->orderBy('s.position', 'ASC')
+                        ->addOrderBy('s.id', 'ASC');
+
+                    if ($currentSubjectId !== null) {
+                        $qb->andWhere('s.isActive = :active OR s.id = :currentId')
+                            ->setParameter('active', true)
+                            ->setParameter('currentId', $currentSubjectId);
+                    } else {
+                        $qb->andWhere('s.isActive = :active')
+                            ->setParameter('active', true);
+                    }
+
+                    return $qb;
+                },
                 'constraints' => [
-                    new Assert\NotBlank(message: 'Please select a subject.'),
+                    new Assert\NotNull(message: 'Please select a subject.'),
                 ],
             ])
-            // TEMPORARY unmapped field until SchoolLevel entity exists.
-            ->add('levels', ChoiceType::class, [
-                'label' => 'School levels (temporary list)',
-                'mapped' => false,
-                'choices' => self::TEMPORARY_LEVELS,
+            ->add('levels', EntityType::class, [
+                'class' => SchoolLevel::class,
+                'label' => 'School levels',
+                'choice_label' => static fn (SchoolLevel $level): string => sprintf(
+                    '%s (%s)',
+                    (string) $level->getName(),
+                    $level->getCycle()->label(),
+                ),
                 'multiple' => true,
                 'expanded' => true,
+                'by_reference' => false,
+                'query_builder' => static function (SchoolLevelRepository $repository) use ($options) {
+                    $course = $options['data'] ?? null;
+                    $currentIds = [];
+                    if ($course instanceof Course) {
+                        foreach ($course->getLevels() as $level) {
+                            if ($level->getId() !== null) {
+                                $currentIds[] = $level->getId();
+                            }
+                        }
+                    }
+
+                    $qb = $repository->createQueryBuilder('l')
+                        ->orderBy('l.position', 'ASC')
+                        ->addOrderBy('l.id', 'ASC');
+
+                    if ($currentIds !== []) {
+                        $qb->andWhere('l.isActive = :active OR l.id IN (:currentIds)')
+                            ->setParameter('active', true)
+                            ->setParameter('currentIds', $currentIds);
+                    } else {
+                        $qb->andWhere('l.isActive = :active')
+                            ->setParameter('active', true);
+                    }
+
+                    return $qb;
+                },
                 'constraints' => [
                     new Assert\Count(min: 1, minMessage: 'Select at least one school level.'),
                 ],

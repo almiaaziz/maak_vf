@@ -1,0 +1,69 @@
+{% extends 'dashboard/admin/_layout.html.twig' %}
+
+{% block dashboard_content %}
+    {% include 'components/_flash.html.twig' %}
+
+    <div class="dashboard-heading">
+        <div>
+            <p class="eyebrow">Moderation queue</p>
+            <h1>Course moderation</h1>
+            <p>Review courses submitted by teachers before they are published.</p>
+        </div>
+        {% include 'components/_status_badge.html.twig' with {status: 'PENDING_REVIEW', label: pendingCourses|length ~ ' pending'} only %}
+    </div>
+
+    <div class="panel-card">
+        {% if pendingCourses is not empty %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Course</th>
+                            <th>Teacher</th>
+                            <th>Subject &amp; Level</th>
+                            <th class="text-right">Price</th>
+                            <th>Submitted</th>
+                            <th>Status</th>
+                            <th class="text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for course in pendingCourses %}
+                            <tr>
+                                <td>
+                                    <div class="teacher-course-cell">
+                                        <strong>{{ course.title }}</strong>
+                                        <small>{{ course.language }} · {{ course.lessonCount }} lessons</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="teacher-course-cell">
+                                        <strong>{{ course.teacherName }}</strong>
+                                        <small>{{ course.teacherUniversity }}</small>
+                                    </div>
+                                </td>
+                                <td>{{ course.subject }}{% if course.schoolLevels is not empty %} · {{ course.schoolLevels|join(', ') }}{% endif %}</td>
+                                <td class="text-right">{{ course.priceFormatted }}</td>
+                                <td>{{ course.submittedAt ? course.submittedAt|date('M j, Y') : '—' }}</td>
+                                <td>
+                                    {% include 'components/_status_badge.html.twig' with {status: course.status} only %}
+                                </td>
+                                <td class="text-right">
+                                    <a class="button button-sm button-primary" href="{{ path('app_admin_pending_course', {id: course.id}) }}">
+                                        Review course →
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state compact">
+                <span>✓</span>
+                <h2>Moderation queue is clear</h2>
+                <p>There are no courses waiting in PENDING_REVIEW right now.</p>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

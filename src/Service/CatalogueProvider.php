@@ -3,11 +3,14 @@
 namespace App\Service;
 
 use App\Entity\Course;
+use App\Entity\SchoolLevel;
+use App\Entity\Subject;
 use App\Entity\TeacherProfile;
-use App\Form\CourseType;
 use App\Repository\CourseRepository;
 use App\Repository\LessonRepository;
 use App\Repository\ParentProfileRepository;
+use App\Repository\SchoolLevelRepository;
+use App\Repository\SubjectRepository;
 use App\Repository\TeacherProfileRepository;
 
 /**
@@ -23,6 +26,8 @@ final readonly class CatalogueProvider
         private LessonRepository $lessons,
         private TeacherProfileRepository $teachers,
         private ParentProfileRepository $parents,
+        private SubjectRepository $subjects,
+        private SchoolLevelRepository $schoolLevels,
         private TeacherStatsProvider $statsProvider,
     ) {}
 
@@ -31,7 +36,10 @@ final readonly class CatalogueProvider
      */
     public function getSubjects(): array
     {
-        return array_values(CourseType::TEMPORARY_SUBJECTS);
+        return array_values(array_filter(array_map(
+            static fn (Subject $subject): string => (string) $subject->getName(),
+            $this->subjects->findActiveOrdered(),
+        ), static fn (string $name): bool => $name !== ''));
     }
 
     /**
@@ -39,7 +47,10 @@ final readonly class CatalogueProvider
      */
     public function getLevels(): array
     {
-        return array_values(CourseType::TEMPORARY_LEVELS);
+        return array_values(array_filter(array_map(
+            static fn (SchoolLevel $level): string => (string) $level->getName(),
+            $this->schoolLevels->findActiveOrdered(),
+        ), static fn (string $name): bool => $name !== ''));
     }
 
     /**
@@ -116,12 +127,14 @@ final readonly class CatalogueProvider
      */
     public function getCatalogue(
         ?string $query = null,
+        ?string $subject = null,
+        ?string $level = null,
         ?string $language = null,
         ?string $priceFilter = null,
         string $sort = 'popular',
     ): array {
         return [
-            'courses' => $this->getPublishedCourses($query, $language, $priceFilter, $sort),
+            'courses' => $this->getPublishedCourses($query, $subject, $level, $language, $priceFilter, $sort),
             'subjects' => $this->getSubjects(),
             'levels' => $this->getLevels(),
             'languages' => $this->getLanguages(),
@@ -178,26 +191,62 @@ final readonly class CatalogueProvider
      */
     private function getPublishedCourses(
         ?string $query = null,
+        ?string $subject = null,
+        ?string $level = null,
         ?string $language = null,
         ?string $priceFilter = null,
         string $sort = 'popular',
     ): array {
         $published = $this->courses->findPublishedByVerifiedTeachers();
         $cleanQuery = trim((string) $query);
+        $cleanSubject = trim((string) $subject);
+        $cleanLevel = trim((string) $level);
 
         $filtered = [];
         foreach ($published as $course) {
+            if ($cleanSubject !== '') {
+                $courseSubjectName = (string) ($course->getSubject()?->getName() ?? '');
+                if ($courseSubjectName === '' || strcasecmp($courseSubjectName, $cleanSubject) !== 0) {
+                    continue;
+                }
+            }
+
+            if ($cleanLevel !== '') {
+                $levelMatched = false;
+                foreach ($course->getLevels() as $courseLevel) {
+                    if (
+                        strcasecmp((string) $courseLevel->getName(), $cleanLevel) === 0
+                        || strcasecmp((string) $courseLevel->getCode(), $cleanLevel) === 0
+                        || strcasecmp($courseLevel->getCycle()->value, $cleanLevel) === 0
+                        || strcasecmp($courseLevel->getCycle()->label(), $cleanLevel) === 0
+                    ) {
+                        $levelMatched = true;
+                        break;
+                    }
+                }
+                if (!$levelMatched) {
+                    continue;
+                }
+            }
+
             if ($language && $course->getLanguage() !== $language) {
                 continue;
             }
 
             if ($cleanQuery !== '') {
                 $teacher = $course->getTeacher();
+                $levelNames = [];
+                foreach ($course->getLevels() as $courseLevel) {
+                    $levelNames[] = (string) $courseLevel->getName();
+                }
+
                 $haystack = implode(' ', [
                     (string) $course->getTitle(),
                     (string) $course->getShortDescription(),
                     (string) $course->getDescription(),
                     (string) $course->getLanguage(),
+                    (string) ($course->getSubject()?->getName() ?? ''),
+                    implode(' ', $levelNames),
                     $teacher instanceof TeacherProfile ? $this->statsProvider->getTeacherName($teacher) : '',
                     $teacher instanceof TeacherProfile ? (string) $teacher->getFieldOfStudy() : '',
                 ]);

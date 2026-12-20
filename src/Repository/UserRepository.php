@@ -2,7 +2,11 @@
 
 namespace App\Repository;
 
+use App\Entity\AdminProfile;
+use App\Entity\ParentProfile;
+use App\Entity\TeacherProfile;
 use App\Entity\User;
+use App\Enum\AccountStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Component\Security\Core\Exception\UnsupportedUserException;
@@ -33,28 +37,52 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
         $this->getEntityManager()->flush();
     }
 
-//    /**
-//     * @return User[] Returns an array of User objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('u')
-//            ->andWhere('u.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('u.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
+    public function countNonDeleted(): int
+    {
+        return (int) $this->createQueryBuilder('u')
+            ->select('COUNT(u.id)')
+            ->andWhere('u.deletedAt IS NULL')
+            ->andWhere('u.status != :deleted')
+            ->setParameter('deleted', AccountStatus::STATUS_DELETED->value)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
 
-//    public function findOneBySomeField($value): ?User
-//    {
-//        return $this->createQueryBuilder('u')
-//            ->andWhere('u.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
+    /**
+     * Returns matching User entities (one item per user) for admin user listing.
+     *
+     * @return list<User>
+     */
+    public function findFilteredUsers(?string $status = null, ?string $query = null): array
+    {
+        $qb = $this->createQueryBuilder('u')
+            ->orderBy('u.createdAt', 'DESC')
+            ->addOrderBy('u.id', 'DESC');
+
+        if ($status !== null && $status !== '') {
+            $qb->andWhere('u.status = :status')
+                ->setParameter('status', $status);
+        }
+
+        $cleanQuery = trim((string) $query);
+        if ($cleanQuery !== '') {
+            $qb
+                ->leftJoin(ParentProfile::class, 'pp', 'WITH', 'pp.user = u')
+                ->leftJoin(TeacherProfile::class, 'tp', 'WITH', 'tp.user = u')
+                ->leftJoin(AdminProfile::class, 'ap', 'WITH', 'ap.user = u')
+                ->andWhere(
+                    $qb->expr()->orX(
+                        'LOWER(u.email) LIKE :q',
+                        'LOWER(pp.firstName) LIKE :q',
+                        'LOWER(pp.lastName) LIKE :q',
+                        'LOWER(tp.firstName) LIKE :q',
+                        'LOWER(tp.lastName) LIKE :q',
+                        'LOWER(ap.displayName) LIKE :q',
+                    )
+                )
+                ->setParameter('q', '%'.mb_strtolower($cleanQuery).'%');
+        }
+
+        return $qb->getQuery()->getResult();
+    }
 }

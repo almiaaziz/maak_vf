@@ -21,6 +21,10 @@ class Course
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?TeacherProfile $teacher = null;
 
+    #[ORM\ManyToOne(targetEntity: Subject::class, inversedBy: 'courses')]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?Subject $subject = null;
+
     #[ORM\Column(length: 255)]
     private ?string $title = null;
 
@@ -76,15 +80,32 @@ class Course
     private ?\DateTimeImmutable $deletedAt = null;
 
     /**
+     * @var Collection<int, SchoolLevel>
+     */
+    #[ORM\ManyToMany(targetEntity: SchoolLevel::class, inversedBy: 'courses')]
+    #[ORM\JoinTable(name: 'course_school_level')]
+    #[ORM\OrderBy(['position' => 'ASC'])]
+    private Collection $levels;
+
+    /**
      * @var Collection<int, CourseSection>
      */
     #[ORM\OneToMany(targetEntity: CourseSection::class, mappedBy: 'course', cascade: ['persist', 'remove'], orphanRemoval: true)]
     #[ORM\OrderBy(['position' => 'ASC'])]
     private Collection $sections;
 
+    /**
+     * @var Collection<int, CourseModerationEvent>
+     */
+    #[ORM\OneToMany(targetEntity: CourseModerationEvent::class, mappedBy: 'course', cascade: ['persist', 'remove'], orphanRemoval: true)]
+    #[ORM\OrderBy(['createdAt' => 'DESC', 'id' => 'DESC'])]
+    private Collection $moderationHistory;
+
     public function __construct()
     {
+        $this->levels = new ArrayCollection();
         $this->sections = new ArrayCollection();
+        $this->moderationHistory = new ArrayCollection();
         $this->createdAt = new \DateTimeImmutable();
     }
 
@@ -101,6 +122,18 @@ class Course
     public function setTeacher(?TeacherProfile $teacher): static
     {
         $this->teacher = $teacher;
+
+        return $this;
+    }
+
+    public function getSubject(): ?Subject
+    {
+        return $this->subject;
+    }
+
+    public function setSubject(?Subject $subject): static
+    {
+        $this->subject = $subject;
 
         return $this;
     }
@@ -333,6 +366,30 @@ class Course
     }
 
     /**
+     * @return Collection<int, SchoolLevel>
+     */
+    public function getLevels(): Collection
+    {
+        return $this->levels;
+    }
+
+    public function addLevel(SchoolLevel $level): static
+    {
+        if (!$this->levels->contains($level)) {
+            $this->levels->add($level);
+        }
+
+        return $this;
+    }
+
+    public function removeLevel(SchoolLevel $level): static
+    {
+        $this->levels->removeElement($level);
+
+        return $this;
+    }
+
+    /**
      * @return Collection<int, CourseSection>
      */
     public function getSections(): Collection
@@ -356,6 +413,24 @@ class Course
             if ($section->getCourse() === $this) {
                 $section->setCourse(null);
             }
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, CourseModerationEvent>
+     */
+    public function getModerationHistory(): Collection
+    {
+        return $this->moderationHistory;
+    }
+
+    public function addModerationEvent(CourseModerationEvent $event): static
+    {
+        if (!$this->moderationHistory->contains($event)) {
+            $this->moderationHistory->add($event);
+            $event->setCourse($this);
         }
 
         return $this;
