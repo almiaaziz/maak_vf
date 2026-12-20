@@ -34,6 +34,13 @@
         </div>
     </div>
 
+    {% if isEdit and course.status.value in ['CHANGES_REQUESTED', 'SUSPENDED'] %}
+        <div class="curriculum-feedback-box" role="alert">
+            <strong>Moderation notice ({{ course.status.value|replace({'_': ' '})|lower }})</strong>
+            <p>{{ latestModerationReason|default(null) ?: 'See the moderation history below for details.' }}</p>
+        </div>
+    {% endif %}
+
     <div class="panel-card">
         <div class="builder-steps">
             <span class="current">01 Information</span>
@@ -101,11 +108,10 @@
                 </div>
 
                 <div class="form-grid">
-                    {# TEMPORARY: Replace with Subject entity relation once Subject exists. #}
                     <div class="form-field {{ courseForm.subject.vars.errors|length > 0 ? 'has-error' : '' }}">
                         {{ form_label(courseForm.subject) }}
                         {{ form_widget(courseForm.subject) }}
-                        <p class="form-help">Temporary subject list until the Subject entity is implemented.</p>
+                        <p class="form-help">Choose the primary subject for this course.</p>
                         {{ form_errors(courseForm.subject) }}
                     </div>
 
@@ -116,7 +122,6 @@
                         {{ form_errors(courseForm.language) }}
                     </div>
 
-                    {# TEMPORARY: Replace with SchoolLevel entity relation once SchoolLevel exists. #}
                     <div class="form-field full-field {{ courseForm.levels.vars.errors|length > 0 ? 'has-error' : '' }}">
                         {{ form_label(courseForm.levels) }}
                         <div class="checkbox-group" role="group" aria-label="School levels">
@@ -127,7 +132,7 @@
                                 </label>
                             {% endfor %}
                         </div>
-                        <p class="form-help">Select at least one target school cycle (temporary list until the SchoolLevel entity exists).</p>
+                        <p class="form-help">Select at least one target school level (Primary or Middle school).</p>
                         {{ form_errors(courseForm.levels) }}
                     </div>
                 </div>
@@ -222,4 +227,31 @@
             </div>
         {{ form_end(courseForm) }}
     </div>
+
+    {% if isEdit and moderationHistory is defined and moderationHistory is not empty %}
+        <section class="panel-card" aria-labelledby="course-edit-moderation-history">
+            <h2 id="course-edit-moderation-history">Moderation history</h2>
+            <div class="moderation-history-list">
+                {% for entry in moderationHistory %}
+                    <article class="moderation-history-item">
+                        <div class="moderation-history-top">
+                            <div class="moderation-transitions">
+                                {% include 'components/_status_badge.html.twig' with {status: entry.fromStatus.value} only %}
+                                <span aria-hidden="true">→</span>
+                                {% include 'components/_status_badge.html.twig' with {status: entry.toStatus.value} only %}
+                                <strong class="moderation-action-name">{{ entry.actionLabel }}</strong>
+                            </div>
+                            <time datetime="{{ entry.createdAt|date('c') }}">{{ entry.createdAt|date('M j, Y · H:i') }}</time>
+                        </div>
+                        {% if entry.reason %}
+                            <p class="moderation-history-reason">{{ entry.reason }}</p>
+                        {% endif %}
+                        <small class="muted">
+                            By {{ entry.admin ? (entry.admin.displayName ?: 'MAAK Admin') : 'Teacher' }}
+                        </small>
+                    </article>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
 {% endblock %}

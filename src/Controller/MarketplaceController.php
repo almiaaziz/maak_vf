@@ -29,6 +29,8 @@ final class MarketplaceController extends AbstractController
         // Only PUBLISHED courses of VERIFIED teachers from PostgreSQL appear here.
         $catalogue = $catalogueProvider->getCatalogue(
             query: $query !== '' ? $query : null,
+            subject: is_string($subject) && $subject !== '' ? $subject : null,
+            level: is_string($level) && $level !== '' ? $level : null,
             language: is_string($language) && $language !== '' ? $language : null,
             priceFilter: is_string($price) && $price !== '' ? $price : null,
             sort: $sort,

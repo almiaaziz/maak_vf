@@ -256,9 +256,13 @@
 
                                         {% if statusValue == 'PENDING_REVIEW' and course.submittedAt %}
                                             <p class="studio-course-note">Submitted {{ course.submittedAt|date('M j, Y') }} — pending moderation.</p>
+                                        {% elseif statusValue in ['CHANGES_REQUESTED', 'SUSPENDED', 'UNPUBLISHED', 'ARCHIVED'] and row.changesRequestedReason %}
+                                            <p class="studio-course-note studio-course-note-warn">
+                                                {{ row.changesRequestedReason }}
+                                            </p>
                                         {% elseif statusValue == 'CHANGES_REQUESTED' %}
                                             <p class="studio-course-note studio-course-note-warn">
-                                                {{ row.changesRequestedReason ? row.changesRequestedReason : '[Placeholder: moderation feedback will show here.]' }}
+                                                Changes requested by moderation. Open Curriculum to review and resubmit.
                                             </p>
                                         {% endif %}
 
@@ -884,13 +888,12 @@
                                             {% include 'components/_status_badge.html.twig' with {status: statusValue} only %}
                                             {% if statusValue == 'PENDING_REVIEW' and course.submittedAt %}
                                                 <small class="muted">Submitted {{ course.submittedAt|date('M j, Y') }}</small>
-                                            {% elseif statusValue == 'CHANGES_REQUESTED' %}
+                                            {% elseif statusValue in ['CHANGES_REQUESTED', 'SUSPENDED', 'UNPUBLISHED', 'ARCHIVED'] %}
                                                 {% set feedbackReason = changesRequestedReasons[course.id]|default(null) %}
                                                 {% if feedbackReason %}
                                                     <small class="course-feedback-note">{{ feedbackReason }}</small>
-                                                {% else %}
-                                                    {# PLACEHOLDER: Replace with CourseModerationEvent.reason once CourseModerationEvent entity is added. #}
-                                                    <small class="course-feedback-note"><em>[Placeholder: moderation reason]</em></small>
+                                                {% elseif statusValue == 'CHANGES_REQUESTED' %}
+                                                    <small class="course-feedback-note">Changes requested by moderation.</small>
                                                 {% endif %}
                                             {% endif %}
                                         </div>

@@ -27,14 +27,14 @@
                 <form method="get" action="{{ path('app_courses') }}">
                     {% if searchQuery %}<input type="hidden" name="q" value="{{ searchQuery }}">{% endif %}
                     <fieldset>
-                        <legend>School level <small class="muted">(pending entity)</small></legend>
+                        <legend>School level</legend>
                         {% for level in levels|default(['Primary (Grades 1-6)', 'Middle school (Grades 7-9)']) %}
                         <label class="filter-option">
                             <input type="radio" name="level" value="{{ level }}" {% if selectedLevel == level %}checked{% endif %}> {{ level }}
                         </label>
                         {% endfor %}
                     </fieldset>
-                    <fieldset><legend>Subject <small class="muted">(pending entity)</small></legend>{% for subject in subjects %}<label class="filter-option"><input type="radio" name="subject" value="{{ subject }}" {% if selectedSubject == subject %}checked{% endif %}> {{ subject }}</label>{% endfor %}</fieldset>
+                    <fieldset><legend>Subject</legend>{% for subject in subjects %}<label class="filter-option"><input type="radio" name="subject" value="{{ subject }}" {% if selectedSubject == subject %}checked{% endif %}> {{ subject }}</label>{% endfor %}</fieldset>
                     <fieldset>
                         <legend>Language</legend>
                         {% for language in languages|default(['Arabic', 'French', 'English']) %}
@@ -58,14 +58,6 @@
                 </form>
             </aside>
             <section class="catalogue-results"><div class="results-head"><div><strong>{{ courses|length }} {{ courses|length == 1 ? 'course' : 'courses' }}</strong><span> published</span></div></div>
-                {% if selectedSubject or selectedLevel %}
-                    <div class="flash-message flash-info" role="status" style="margin-bottom: 16px;">
-                        <span class="flash-icon" aria-hidden="true">i</span>
-                        <div class="flash-text">
-                            Subject and school-level taxonomy entities are not linked to <code>Course</code> yet; showing all published courses matching your search, language, and price filters.
-                        </div>
-                    </div>
-                {% endif %}
                 {% if courses is not empty %}<div class="course-grid">{% for course in courses %}{% include 'components/_course_card.html.twig' with {course: course} %}{% endfor %}</div>{% else %}<div class="empty-state"><span>⌕</span><h2>No published courses found</h2><p>Try changing your search or clearing filters — or publish a course from a verified teacher studio.</p><a class="button button-outline" href="{{ path('app_courses') }}">Clear filters</a></div>{% endif %}
             </section>
         </div>
