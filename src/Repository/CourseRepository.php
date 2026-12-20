@@ -39,8 +39,10 @@ class CourseRepository extends ServiceEntityRepository
     public function findPublishedByVerifiedTeachers(): array
     {
         return $this->createQueryBuilder('c')
-            ->addSelect('t')
+            ->addSelect('t', 's', 'l')
             ->innerJoin('c.teacher', 't')
+            ->leftJoin('c.subject', 's')
+            ->leftJoin('c.levels', 'l')
             ->andWhere('c.status = :status')
             ->andWhere('c.deletedAt IS NULL')
             ->andWhere('t.verificationStatus = :verificationStatus')
@@ -66,7 +68,10 @@ class CourseRepository extends ServiceEntityRepository
     public function findPublishedByTeacher(TeacherProfile $teacher): array
     {
         return $this->createQueryBuilder('c')
+            ->addSelect('s', 'l')
             ->innerJoin('c.teacher', 't')
+            ->leftJoin('c.subject', 's')
+            ->leftJoin('c.levels', 'l')
             ->andWhere('c.teacher = :teacher')
             ->andWhere('c.status = :status')
             ->andWhere('c.deletedAt IS NULL')
@@ -83,8 +88,10 @@ class CourseRepository extends ServiceEntityRepository
     public function findOnePublishedByVerifiedTeacher(int $id): ?Course
     {
         return $this->createQueryBuilder('c')
-            ->addSelect('t')
+            ->addSelect('t', 's', 'l')
             ->innerJoin('c.teacher', 't')
+            ->leftJoin('c.subject', 's')
+            ->leftJoin('c.levels', 'l')
             ->andWhere('c.id = :id')
             ->andWhere('c.status = :status')
             ->andWhere('c.deletedAt IS NULL')
@@ -118,5 +125,56 @@ class CourseRepository extends ServiceEntityRepository
     public function countPublished(): int
     {
         return $this->countPublishedByVerifiedTeachers();
+    }
+
+    public function countPendingReview(): int
+    {
+        return (int) $this->createQueryBuilder('c')
+            ->select('COUNT(c.id)')
+            ->andWhere('c.status = :status')
+            ->andWhere('c.deletedAt IS NULL')
+            ->setParameter('status', CourseStatus::PENDING_REVIEW)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /**
+     * @return list<Course>
+     */
+    public function findPendingModeration(): array
+    {
+        return $this->createQueryBuilder('c')
+            ->addSelect('t', 's', 'l')
+            ->innerJoin('c.teacher', 't')
+            ->leftJoin('c.subject', 's')
+            ->leftJoin('c.levels', 'l')
+            ->andWhere('c.status = :status')
+            ->andWhere('c.deletedAt IS NULL')
+            ->setParameter('status', CourseStatus::PENDING_REVIEW)
+            ->orderBy('c.submittedAt', 'ASC')
+            ->addOrderBy('c.createdAt', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @return list<Course>
+     */
+    public function findForAdminModeration(?CourseStatus $status = null): array
+    {
+        $qb = $this->createQueryBuilder('c')
+            ->addSelect('t', 's', 'l')
+            ->innerJoin('c.teacher', 't')
+            ->leftJoin('c.subject', 's')
+            ->leftJoin('c.levels', 'l')
+            ->orderBy('c.updatedAt', 'DESC')
+            ->addOrderBy('c.createdAt', 'DESC');
+
+        if ($status !== null) {
+            $qb->andWhere('c.status = :status')
+                ->setParameter('status', $status);
+        }
+
+        return $qb->getQuery()->getResult();
     }
 }

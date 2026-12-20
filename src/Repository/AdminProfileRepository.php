@@ -3,6 +3,9 @@
 namespace App\Repository;
 
 use App\Entity\AdminProfile;
+use App\Entity\User;
+use App\Enum\AccountStatus;
+use App\Enum\UserRole;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -16,28 +19,31 @@ class AdminProfileRepository extends ServiceEntityRepository
         parent::__construct($registry, AdminProfile::class);
     }
 
-//    /**
-//     * @return AdminProfile[] Returns an array of AdminProfile objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('a')
-//            ->andWhere('a.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('a.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
+    public function countActiveSuperAdmins(): int
+    {
+        /** @var list<AdminProfile> $profiles */
+        $profiles = $this->createQueryBuilder('a')
+            ->innerJoin('a.user', 'u')
+            ->addSelect('u')
+            ->andWhere('a.isSuperAdmin = :super')
+            ->andWhere('u.deletedAt IS NULL')
+            ->andWhere('u.status NOT IN (:blocked)')
+            ->setParameter('super', true)
+            ->setParameter('blocked', [
+                AccountStatus::STATUS_SUSPENDED->value,
+                AccountStatus::STATUS_DELETED->value,
+            ])
+            ->getQuery()
+            ->getResult();
 
-//    public function findOneBySomeField($value): ?AdminProfile
-//    {
-//        return $this->createQueryBuilder('a')
-//            ->andWhere('a.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
+        $count = 0;
+        foreach ($profiles as $profile) {
+            $user = $profile->getUser();
+            if ($user instanceof User && in_array(UserRole::ROLE_ADMIN->value, $user->getRoles(), true)) {
+                ++$count;
+            }
+        }
+
+        return $count;
+    }
 }

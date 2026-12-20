@@ -41,4 +41,32 @@ class TeacherProfileRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    /**
+     * @return list<TeacherProfile>
+     */
+    public function findByVerificationStatus(VerificationStatus $status): array
+    {
+        return $this->createQueryBuilder('t')
+            ->innerJoin('t.user', 'u')
+            ->addSelect('u')
+            ->andWhere('t.verificationStatus = :status')
+            ->andWhere('u.deletedAt IS NULL')
+            ->setParameter('status', $status->value)
+            ->orderBy('t.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    public function countPendingVerification(): int
+    {
+        return (int) $this->createQueryBuilder('t')
+            ->select('COUNT(t.id)')
+            ->innerJoin('t.user', 'u')
+            ->andWhere('t.verificationStatus = :status')
+            ->andWhere('u.deletedAt IS NULL')
+            ->setParameter('status', VerificationStatus::PENDING->value)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
 }

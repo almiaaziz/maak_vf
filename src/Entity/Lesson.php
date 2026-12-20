@@ -3,7 +3,10 @@
 namespace App\Entity;
 
 use App\Enum\LessonKind;
+use App\Enum\ResourceStatus;
 use App\Repository\LessonRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -46,8 +49,16 @@ class Lesson
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $deletedAt = null;
 
+    /**
+     * @var Collection<int, CourseResource>
+     */
+    #[ORM\OneToMany(targetEntity: CourseResource::class, mappedBy: 'lesson', cascade: ['persist', 'remove'], orphanRemoval: true)]
+    #[ORM\OrderBy(['createdAt' => 'DESC', 'id' => 'DESC'])]
+    private Collection $resources;
+
     public function __construct()
     {
+        $this->resources = new ArrayCollection();
         $this->createdAt = new \DateTimeImmutable();
     }
 
@@ -179,5 +190,47 @@ class Lesson
     public function isDeleted(): bool
     {
         return $this->deletedAt !== null;
+    }
+
+    /**
+     * @return Collection<int, CourseResource>
+     */
+    public function getResources(): Collection
+    {
+        return $this->resources;
+    }
+
+    public function getPrimaryResource(): ?CourseResource
+    {
+        foreach ($this->resources as $resource) {
+            if ($resource->getStatus() === ResourceStatus::READY) {
+                return $resource;
+            }
+        }
+
+        $first = $this->resources->first();
+
+        return $first instanceof CourseResource ? $first : null;
+    }
+
+    public function addResource(CourseResource $resource): static
+    {
+        if (!$this->resources->contains($resource)) {
+            $this->resources->add($resource);
+            $resource->setLesson($this);
+        }
+
+        return $this;
+    }
+
+    public function removeResource(CourseResource $resource): static
+    {
+        if ($this->resources->removeElement($resource)) {
+            if ($resource->getLesson() === $this) {
+                $resource->setLesson(null);
+            }
+        }
+
+        return $this;
     }
 }
