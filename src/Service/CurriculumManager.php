@@ -54,7 +54,7 @@ final readonly class CurriculumManager
         $activeSections[] = $section;
         $this->reindexSections($activeSections, $now);
 
-        $course->setUpdatedAt($now);
+        $this->recalculateCourseDuration($course, $now);
         $this->entityManager->flush();
 
         return $section;
@@ -72,7 +72,7 @@ final readonly class CurriculumManager
         $now = new \DateTimeImmutable();
         $section->setTitle($cleanTitle);
         $section->setUpdatedAt($now);
-        $course->setUpdatedAt($now);
+        $this->recalculateCourseDuration($course, $now);
 
         $this->entityManager->flush();
     }
@@ -108,7 +108,7 @@ final readonly class CurriculumManager
         $now = new \DateTimeImmutable();
 
         $this->reindexSections($reordered, $now);
-        $course->setUpdatedAt($now);
+        $this->recalculateCourseDuration($course, $now);
         $this->entityManager->flush();
     }
 
@@ -206,7 +206,7 @@ final readonly class CurriculumManager
         $now = new \DateTimeImmutable();
 
         $this->reindexLessons($reordered, $now);
-        $course->setUpdatedAt($now);
+        $this->recalculateCourseDuration($course, $now);
         $this->entityManager->flush();
     }
 
@@ -332,14 +332,7 @@ final readonly class CurriculumManager
 
     private function recalculateCourseDuration(Course $course, \DateTimeImmutable $now): void
     {
-        $total = 0;
-        foreach ($this->sections->findActiveByCourse($course) as $section) {
-            foreach ($this->lessons->findActiveBySection($section) as $lesson) {
-                $total += $lesson->getDurationSeconds();
-            }
-        }
-
-        $course->setTotalDurationSeconds($total);
+        $course->calculateDuration();
         $course->setUpdatedAt($now);
     }
 }
