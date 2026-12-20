@@ -4,6 +4,8 @@ namespace App\Entity;
 
 use App\Enum\VerificationStatus;
 use App\Repository\TeacherProfileRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: TeacherProfileRepository::class)]
@@ -61,6 +63,17 @@ class TeacherProfile
     #[ORM\Column(length: 255)]
     private ?string $academicDegree = null;
 
+    /**
+     * @var Collection<int, Course>
+     */
+    #[ORM\OneToMany(targetEntity: Course::class, mappedBy: 'teacher')]
+    private Collection $courses;
+
+    public function __construct()
+    {
+        $this->courses = new ArrayCollection();
+    }
+
     public function getId(): ?int
     {
         return $this->id;
@@ -106,7 +119,7 @@ class TeacherProfile
         return $this->bio;
     }
 
-    public function setBio(string $bio): static
+    public function setBio(?string $bio): static
     {
         $this->bio = $bio;
 
@@ -142,7 +155,7 @@ class TeacherProfile
         return $this->studyYear;
     }
 
-    public function setStudyYear(int $studyYear): static
+    public function setStudyYear(?int $studyYear): static
     {
         $this->studyYear = $studyYear;
 
@@ -241,6 +254,35 @@ class TeacherProfile
     public function setAcademicDegree(string $academicDegree): static
     {
         $this->academicDegree = $academicDegree;
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, Course>
+     */
+    public function getCourses(): Collection
+    {
+        return $this->courses;
+    }
+
+    public function addCourse(Course $course): static
+    {
+        if (!$this->courses->contains($course)) {
+            $this->courses->add($course);
+            $course->setTeacher($this);
+        }
+
+        return $this;
+    }
+
+    public function removeCourse(Course $course): static
+    {
+        if ($this->courses->removeElement($course)) {
+            if ($course->getTeacher() === $this) {
+                $course->setTeacher(null);
+            }
+        }
 
         return $this;
     }

@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\TeacherProfile;
+use App\Enum\VerificationStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -16,28 +17,28 @@ class TeacherProfileRepository extends ServiceEntityRepository
         parent::__construct($registry, TeacherProfile::class);
     }
 
-//    /**
-//     * @return TeacherProfile[] Returns an array of TeacherProfile objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('t')
-//            ->andWhere('t.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('t.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
+    public function countVerified(): int
+    {
+        return (int) $this->createQueryBuilder('t')
+            ->select('COUNT(t.id)')
+            ->andWhere('t.verificationStatus = :status')
+            ->setParameter('status', VerificationStatus::VERIFIED->value)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
 
-//    public function findOneBySomeField($value): ?TeacherProfile
-//    {
-//        return $this->createQueryBuilder('t')
-//            ->andWhere('t.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
+    /**
+     * @return list<TeacherProfile>
+     */
+    public function findVerifiedRecent(int $limit = 3): array
+    {
+        return $this->createQueryBuilder('t')
+            ->andWhere('t.verificationStatus = :status')
+            ->setParameter('status', VerificationStatus::VERIFIED->value)
+            ->orderBy('t.verifiedAt', 'DESC')
+            ->addOrderBy('t.id', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+    }
 }
