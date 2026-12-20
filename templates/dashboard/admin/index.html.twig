@@ -1,22 +1,7 @@
-{% extends 'dashboard/_layout.html.twig' %}
-
-{% set roleName = 'Admin' %}
-{% set navigation = [
-    {section:'dashboard', label:'⌂ Dashboard', route:'app_admin_dashboard'},
-    {section:'users', label:'♧ Users', route:'app_admin_section', params:{section:'users'}},
-    {section:'courses', label:'▤ Courses', route:'app_admin_section', params:{section:'courses'}},
-    {section:'pending-courses', label:'◷ Pending courses', route:'app_admin_pending_courses'},
-    {section:'categories', label:'Categories', route:'app_admin_section', params:{section:'categories'}},
-    {section:'subjects', label:'Subjects', route:'app_admin_section', params:{section:'subjects'}},
-    {section:'school-levels', label:'School levels', route:'app_admin_section', params:{section:'school-levels'}},
-    {section:'orders', label:'Orders', route:'app_admin_section', params:{section:'orders'}},
-    {section:'payments', label:'Payments', route:'app_admin_section', params:{section:'payments'}},
-    {section:'reports', label:'Reports', route:'app_admin_section', params:{section:'reports'}},
-    {section:'audit-logs', label:'Audit logs', route:'app_admin_section', params:{section:'audit-logs'}},
-    {section:'settings', label:'Settings', route:'app_admin_section', params:{section:'settings'}}
-] %}
+{% extends 'dashboard/admin/_layout.html.twig' %}
 
 {% block dashboard_content %}
+    {% include 'components/_flash.html.twig' %}
     {% if section == 'dashboard' %}
         <div class="dashboard-heading">
             <div>
@@ -28,50 +13,47 @@
 
         <div class="metric-grid">
             <div class="metric-card">
-                <span>◎</span>
-                <small>Administrator</small>
-                <strong>{{ profile and profile.isSuperAdmin ? 'Super admin' : 'Admin' }}</strong>
-                <em>{{ app.user.userIdentifier }}</em>
+                <span>♧</span>
+                <small>Total users</small>
+                <strong>{{ metrics.totalUsers }}</strong>
+                <em>Registered platform accounts</em>
             </div>
             <div class="metric-card">
-                <span>◈</span>
-                <small>Multi-factor authentication</small>
-                <strong>{{ profile and profile.mfaEnabled ? 'Enabled' : 'Disabled' }}</strong>
-                <em>Account security</em>
+                <span>✓</span>
+                <small>Pending teachers</small>
+                <strong>{{ metrics.pendingTeachers }}</strong>
+                <em><a class="table-link" href="{{ path('app_admin_teacher_verifications') }}">Review verification queue →</a></em>
+            </div>
+            <div class="metric-card">
+                <span>◷</span>
+                <small>Pending courses</small>
+                <strong>{{ metrics.pendingCourses }}</strong>
+                <em><a class="table-link" href="{{ path('app_admin_pending_courses') }}">Review course queue →</a></em>
+            </div>
+            <div class="metric-card">
+                <span>▣</span>
+                <small>Revenue this month</small>
+                <strong>{{ metrics.revenueThisMonth }} TND</strong>
+                <em><a class="table-link" href="{{ path('app_admin_orders_payments') }}">View orders &amp; payments →</a></em>
             </div>
         </div>
 
-        <div class="panel-card">
-            <div class="empty-state compact">
-                <h2>Administration overview</h2>
-                <p>Platform statistics and management tools will appear here as their modules are connected.</p>
-            </div>
-        </div>
-
-    {% elseif section == 'pending-courses' %}
-        <div class="dashboard-heading">
-            <div>
-                <p class="eyebrow">Moderation</p>
-                <h1>Pending courses</h1>
-                <p>Review courses submitted by teachers.</p>
-            </div>
-        </div>
-
-        <div class="panel-card">
-            <div class="empty-state compact">
-                <h2>No pending course data</h2>
-                <p>The course moderation backend is not connected yet.</p>
-            </div>
-        </div>
-
-    {% elseif section == 'pending-course' %}
-        <div class="dashboard-heading">
-            <div>
-                <p class="eyebrow">Course moderation</p>
-                <h1>Course review</h1>
-                <p>Course reference: {{ courseId }}</p>
-            </div>
-            <a class="button button-outline" href="{{ path('app_admin_pending_courses') }}">← Pending courses</a>
+        <div class="quick-actions">
+            <a href="{{ path('app_admin_users') }}">
+                <span>♧</span>
+                <strong>Manage users</strong>
+                <span>Search, suspend, or add accounts</span>
+            </a>
+            <a href="{{ path('app_admin_teacher_verifications') }}">
+                <span>✓</span>
+                <strong>Teacher verification</strong>
+                <span>{{ metrics.pendingTeachers }} waiting for review</span>
+            </a>
+            <a href="{{ path('app_admin_pending_courses') }}">
+                <span>◷</span>
+                <strong>Course moderation</strong>
+                <span>{{ metrics.pendingCourses }} courses in review</span>
+            </a>
         </div>
 
     {% elseif section == 'profile' %}

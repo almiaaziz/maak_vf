@@ -1,0 +1,185 @@
+{% extends 'dashboard/admin/_layout.html.twig' %}
+
+{% block dashboard_content %}
+    {% include 'components/_flash.html.twig' %}
+
+    <div class="dashboard-heading">
+        <div>
+            <p class="eyebrow">Course moderation</p>
+            <h1>{{ course.title }}</h1>
+            <p>By {{ course.teacherName }} · {{ course.subject }} · {{ course.language }} · {{ course.price }} {{ course.currency }}</p>
+        </div>
+        <div class="child-progress-header-actions">
+            {% include 'components/_status_badge.html.twig' with {status: course.status} only %}
+            <a class="button button-outline" href="{{ path('app_admin_pending_courses') }}">← Moderation queue</a>
+        </div>
+    </div>
+
+    <div class="verification-detail-grid">
+        <div>
+            <section class="panel-card">
+                <h2>Course overview</h2>
+                <p class="moderation-short-desc"><strong>{{ course.shortDescription }}</strong></p>
+                <p class="moderation-course-desc">{{ course.description }}</p>
+
+                <dl class="checkout-summary-rows">
+                    <div>
+                        <dt>Teacher</dt>
+                        <dd>{{ course.teacherName }} ({{ course.teacherUniversity }})</dd>
+                    </div>
+                    <div>
+                        <dt>Subject</dt>
+                        <dd>{{ course.subject }}</dd>
+                    </div>
+                    <div>
+                        <dt>School levels</dt>
+                        <dd>{{ course.schoolLevels|join(', ') }}</dd>
+                    </div>
+                    <div>
+                        <dt>Language</dt>
+                        <dd>{{ course.language }}</dd>
+                    </div>
+                    <div>
+                        <dt>Price</dt>
+                        <dd>{{ course.price }} {{ course.currency }}</dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="panel-card">
+                <h2>Learning objectives</h2>
+                <div class="objectives-grid">
+                    {% for objective in course.objectives %}
+                        <p><span>✓</span>{{ objective }}</p>
+                    {% endfor %}
+                </div>
+
+                {% if course.prerequisites is defined and course.prerequisites is not empty %}
+                    <h3 class="moderation-subheading">Prerequisites</h3>
+                    <ul class="prerequisites-list">
+                        {% for prerequisite in course.prerequisites %}
+                            <li><span>•</span>{{ prerequisite }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </section>
+
+            <section class="panel-card">
+                <h2>Curriculum ({{ course.sections|length }} sections · {{ course.lessonCount }} lessons)</h2>
+                <div class="curriculum">
+                    {% for section in course.sections %}
+                        <details class="curriculum-section" open>
+                            <summary>
+                                <strong>{{ loop.index }}. {{ section.title }}</strong>
+                                <span>{{ section.lessons|length }} {{ section.lessons|length == 1 ? 'lesson' : 'lessons' }} ⌄</span>
+                            </summary>
+                            <div class="lesson-list">
+                                {% for lesson in section.lessons %}
+                                    <div class="lesson-row">
+                                        <span class="lesson-type">
+                                            {{ lesson.kind == 'VIDEO' ? '▷' : '▤' }}
+                                        </span>
+                                        <span>{{ lesson.title }}</span>
+                                        <span class="lesson-kind-pill">{{ lesson.kind }}</span>
+                                        {% if lesson.isFreePreview|default(false) %}
+                                            <span class="preview-badge">Free preview</span>
+                                        {% endif %}
+                                        <small>{{ lesson.duration }}</small>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </details>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="panel-card">
+                <h2>Moderation history</h2>
+                {% if course.moderationHistory is not empty %}
+                    <div class="moderation-history-list">
+                        {% for entry in course.moderationHistory %}
+                            <article class="moderation-history-item">
+                                <div class="moderation-history-top">
+                                    <div class="moderation-transitions">
+                                        {% if entry.fromStatus %}
+                                            {% include 'components/_status_badge.html.twig' with {status: entry.fromStatus} only %}
+                                            <span aria-hidden="true">→</span>
+                                        {% endif %}
+                                        {% include 'components/_status_badge.html.twig' with {status: entry.toStatus} only %}
+                                        <strong class="moderation-action-name">{{ entry.action }}</strong>
+                                    </div>
+                                    <time datetime="{{ entry.createdAt }}">{{ entry.createdAt|date('M j, Y · H:i') }}</time>
+                                </div>
+                                <p class="moderation-history-reason">{{ entry.reason }}</p>
+                                <small class="muted">By {{ entry.adminName }}</small>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="empty-state compact">
+                        <h2>No moderation history yet</h2>
+                        <p>Actions taken on this course will appear here.</p>
+                    </div>
+                {% endif %}
+            </section>
+        </div>
+
+        <aside class="panel-card verification-decision-stack">
+            <h2>Moderation actions</h2>
+            <p class="muted">Approve this course for publication, request changes from the teacher, or reject it.</p>
+
+            <form method="post" action="{{ path('app_admin_pending_course_approve', {id: course.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('admin_course_approve_' ~ course.id) }}">
+                <button type="submit" class="button button-primary button-full button-lg">
+                    Approve course ✓
+                </button>
+            </form>
+
+            <div class="auth-divider"><span>REQUEST CHANGES</span></div>
+
+            <form class="auth-form" method="post" action="{{ path('app_admin_pending_course_request_changes', {id: course.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('admin_course_changes_' ~ course.id) }}">
+
+                {% include 'components/_form_field.html.twig' with {
+                    id: 'changes_reason',
+                    name: 'reason',
+                    label: 'Feedback for teacher',
+                    type: 'textarea',
+                    rows: 3,
+                    value: changesReason|default(''),
+                    placeholder: 'Specify what should be updated in the sections, lessons, or description...',
+                    maxlength: 500,
+                    required: true,
+                    error: changesError|default(null),
+                } only %}
+
+                <button type="submit" class="button button-outline button-full">
+                    Request changes
+                </button>
+            </form>
+
+            <div class="auth-divider"><span>REJECT</span></div>
+
+            <form class="auth-form" method="post" action="{{ path('app_admin_pending_course_reject', {id: course.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('admin_course_reject_' ~ course.id) }}">
+
+                {% include 'components/_form_field.html.twig' with {
+                    id: 'reject_reason',
+                    name: 'reason',
+                    label: 'Rejection reason',
+                    type: 'textarea',
+                    rows: 3,
+                    value: rejectReason|default(''),
+                    placeholder: 'Explain why this course cannot be published on MAAK...',
+                    maxlength: 500,
+                    required: true,
+                    error: rejectError|default(null),
+                } only %}
+
+                <button type="submit" class="button button-danger button-full">
+                    Reject course
+                </button>
+            </form>
+        </aside>
+    </div>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends 'dashboard/admin/_layout.html.twig' %}
+
+{% block dashboard_content %}
+    {% include 'components/_flash.html.twig' %}
+
+    <div class="dashboard-heading">
+        <div>
+            <p class="eyebrow">Platform users</p>
+            <h1>{{ isEdit ? 'Edit user' : 'Add user' }}</h1>
+            <p>{{ isEdit ? 'Update account details and role assignment.' : 'Create a new parent, teacher, or admin account with a temporary password.' }}</p>
+        </div>
+        <a class="button button-outline" href="{{ path('app_admin_users') }}">← Back to users</a>
+    </div>
+
+    <div class="panel-card child-form-card">
+        <form
+            class="auth-form form-grid"
+            method="post"
+            action="{{ isEdit ? path('app_admin_users_edit', {id: userId}) : path('app_admin_users_new') }}"
+        >
+            <input type="hidden" name="_token" value="{{ csrf_token(isEdit ? ('admin_user_edit_' ~ userId) : 'admin_user_new') }}">
+
+            {% include 'components/_form_field.html.twig' with {
+                name: 'firstName',
+                label: 'First name',
+                value: formData.firstName|default(''),
+                placeholder: 'e.g. Amira',
+                maxlength: 100,
+                required: true,
+                error: errors.firstName|default(null),
+            } only %}
+
+            {% include 'components/_form_field.html.twig' with {
+                name: 'lastName',
+                label: 'Last name',
+                value: formData.lastName|default(''),
+                placeholder: 'e.g. Ben Salem',
+                maxlength: 100,
+                required: true,
+                error: errors.lastName|default(null),
+            } only %}
+
+            {% include 'components/_form_field.html.twig' with {
+                name: 'email',
+                label: 'Email address',
+                type: 'email',
+                value: formData.email|default(''),
+                placeholder: 'user@example.com',
+                maxlength: 180,
+                required: true,
+                error: errors.email|default(null),
+            } only %}
+
+            {% include 'components/_form_field.html.twig' with {
+                name: 'role',
+                label: 'Role',
+                type: 'select',
+                value: formData.role|default('ROLE_PARENT'),
+                options: [
+                    {value: 'ROLE_PARENT', label: 'Parent'},
+                    {value: 'ROLE_TEACHER', label: 'Teacher'},
+                    {value: 'ROLE_ADMIN', label: 'Admin'},
+                ],
+                required: true,
+                error: errors.role|default(null),
+            } only %}
+
+            {% include 'components/_form_field.html.twig' with {
+                name: 'temporaryPassword',
+                label: isEdit ? 'New temporary password' : 'Temporary password',
+                type: 'password',
+                class: 'full-field',
+                placeholder: 'At least 8 characters',
+                autocomplete: 'new-password',
+                required: not isEdit,
+                optional: isEdit,
+                help: isEdit ? 'Leave blank to keep the existing password.' : 'Share this temporary password with the user so they can sign in.',
+                error: errors.temporaryPassword|default(null),
+            } only %}
+
+            <div class="full-field child-form-actions">
+                <a class="button button-outline" href="{{ path('app_admin_users') }}">Cancel</a>
+                <button class="button button-primary" type="submit">
+                    {{ isEdit ? 'Save changes →' : 'Create user →' }}
+                </button>
+            </div>
+        </form>
+    </div>
+{% endblock %}

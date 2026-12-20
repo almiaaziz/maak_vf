@@ -1,0 +1,72 @@
+{% extends 'dashboard/admin/_layout.html.twig' %}
+
+{% block dashboard_content %}
+    {% include 'components/_flash.html.twig' %}
+
+    <div class="dashboard-heading">
+        <div>
+            <p class="eyebrow">Security &amp; compliance</p>
+            <h1>Audit logs</h1>
+            <p>Track administrative actions, target entities, and IP addresses.</p>
+        </div>
+    </div>
+
+    <div class="panel-card">
+        <form class="admin-filter-bar" method="get" action="{{ path('app_admin_audit_logs') }}">
+            <label class="admin-filter-select">
+                <span class="sr-only">Filter by action</span>
+                <select name="action">
+                    <option value="">All actions</option>
+                    {% for actionOption in availableActions %}
+                        <option value="{{ actionOption }}" {% if selectedAction == actionOption %}selected{% endif %}>
+                            {{ actionOption }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </label>
+
+            <button type="submit" class="button button-primary">Filter</button>
+            {% if selectedAction %}
+                <a class="button button-outline" href="{{ path('app_admin_audit_logs') }}">Clear</a>
+            {% endif %}
+        </form>
+
+        {% if logs is not empty %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Actor</th>
+                            <th>Action</th>
+                            <th>Entity</th>
+                            <th>IP address</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in logs %}
+                            <tr>
+                                <td>{{ log.createdAt|date('M j, Y · H:i') }}</td>
+                                <td>
+                                    <div class="teacher-course-cell">
+                                        <strong>{{ log.actorName }}</strong>
+                                        <small>{{ log.actorEmail }}</small>
+                                    </div>
+                                </td>
+                                <td><code class="audit-action-code">{{ log.action }}</code></td>
+                                <td>{{ log.entity }}</td>
+                                <td><code>{{ log.ipAddress }}</code></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state compact">
+                <h2>No audit logs found</h2>
+                <p>No log entries match the selected action filter.</p>
+                <a class="button button-outline" href="{{ path('app_admin_audit_logs') }}">Show all logs</a>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

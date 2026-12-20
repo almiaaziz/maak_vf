@@ -1,0 +1,66 @@
+{% extends 'dashboard/admin/_layout.html.twig' %}
+
+{% block dashboard_content %}
+    {% include 'components/_flash.html.twig' %}
+
+    <div class="dashboard-heading">
+        <div>
+            <p class="eyebrow">Platform configuration</p>
+            <h1>Settings</h1>
+            <p>Manage key/value configuration entries for the MAAK marketplace.</p>
+        </div>
+    </div>
+
+    <div class="panel-card child-form-card">
+        <form class="auth-form" method="post" action="{{ path('app_admin_settings') }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('admin_settings') }}">
+
+            {% for setting in settings %}
+                <div class="settings-kv-row">
+                    <div class="settings-kv-key">
+                        <code class="settings-key-badge">{{ setting.key }}</code>
+                        {% if setting.description|default('') %}
+                            <small>{{ setting.description }}</small>
+                        {% endif %}
+                    </div>
+                    <div class="settings-kv-value">
+                        <label class="sr-only" for="setting_{{ setting.key }}">{{ setting.key }}</label>
+                        <input
+                            id="setting_{{ setting.key }}"
+                            type="text"
+                            name="settings[{{ setting.key }}]"
+                            value="{{ setting.value }}"
+                            required
+                            maxlength="255"
+                        >
+                    </div>
+                </div>
+            {% endfor %}
+
+            <div class="settings-kv-add">
+                <p class="component-group-title">Add new key / value setting (optional)</p>
+                <div class="form-grid">
+                    {% include 'components/_form_field.html.twig' with {
+                        name: 'newKey',
+                        label: 'Setting key',
+                        placeholder: 'e.g. payout_minimum_tnd',
+                        maxlength: 100,
+                        optional: true,
+                    } only %}
+
+                    {% include 'components/_form_field.html.twig' with {
+                        name: 'newValue',
+                        label: 'Setting value',
+                        placeholder: 'e.g. 50',
+                        maxlength: 255,
+                        optional: true,
+                    } only %}
+                </div>
+            </div>
+
+            <div class="child-form-actions">
+                <button type="submit" class="button button-primary">Save settings →</button>
+            </div>
+        </form>
+    </div>
+{% endblock %}
