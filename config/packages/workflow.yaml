@@ -29,6 +29,9 @@ framework:
                 request_changes:
                     from: !php/enum App\Enum\CourseStatus::PENDING_REVIEW
                     to: !php/enum App\Enum\CourseStatus::CHANGES_REQUESTED
+                reject:
+                    from: !php/enum App\Enum\CourseStatus::PENDING_REVIEW
+                    to: !php/enum App\Enum\CourseStatus::ARCHIVED
                 publish:
                     from:
                         - !php/enum App\Enum\CourseStatus::APPROVED
