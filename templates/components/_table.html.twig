@@ -1,0 +1,49 @@
+{% if rows is not empty %}
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    {% for col in columns %}
+                        <th{% if col.align|default('left') != 'left' %} class="text-{{ col.align }}"{% endif %}>{{ col.label }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        {% for col in columns %}
+                            {% set value = attribute(row, col.key) is defined ? attribute(row, col.key) : null %}
+                            {% set cellType = col.type|default('text') %}
+                            <td{% if col.align|default('left') != 'left' %} class="text-{{ col.align }}"{% endif %}>
+                                {% if cellType == 'status' %}
+                                    {% include 'components/_status_badge.html.twig' with {status: value} only %}
+                                {% elseif cellType == 'link' and value is iterable %}
+                                    <a class="table-link" href="{{ value.route is defined ? path(value.route, value.params|default({})) : '#' }}">{{ value.label }}</a>
+                                {% elseif cellType == 'actions' and value is iterable %}
+                                    <div class="table-actions">
+                                        {% for action in value %}
+                                            <a class="button button-sm {{ action.variant|default('button-outline') }}" href="{{ action.route is defined ? path(action.route, action.params|default({})) : '#' }}">{{ action.label }}</a>
+                                        {% endfor %}
+                                    </div>
+                                {% else %}
+                                    {{ value is not null and value != '' ? value : col.fallback|default('—') }}
+                                {% endif %}
+                            </td>
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <div class="empty-state {{ emptyCompact|default(true) ? 'compact' : '' }}">
+        {% if emptyIcon|default('') %}<span>{{ emptyIcon }}</span>{% endif %}
+        <h2>{{ emptyTitle|default('No records found') }}</h2>
+        <p>{{ emptyMessage|default('There are no items to display right now.') }}</p>
+        {% if emptyAction is defined and emptyAction %}
+            <a class="button button-outline" href="{{ emptyAction.route is defined ? path(emptyAction.route, emptyAction.params|default({})) : '#' }}">
+                {{ emptyAction.label }}
+            </a>
+        {% endif %}
+    </div>
+{% endif %}

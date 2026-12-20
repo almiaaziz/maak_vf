@@ -1,0 +1,38 @@
+{% set charVariant = variant|default('kid-explorer') %}
+{% set charSize = size|default('md') %}
+{% set pngFile = 'images/maak/characters/' ~ charVariant ~ '.png' %}
+{% set jpgFile = 'images/maak/characters/' ~ charVariant ~ '.jpg' %}
+{% set defaultAlts = {
+    'family-hero': 'Happy 3D illustrated family with a child, a waving teenager in a backpack, and friendly teachers',
+    'hero-family-teachers': 'Happy 3D illustrated family and friendly university student teachers waving hello',
+    'teacher-guide': 'Friendly 3D illustrated university teacher waving hello with a storybook',
+    'kid-explorer': 'Happy 3D illustrated child learner wearing a backpack and smiling',
+} %}
+{% set fallbackEmojis = {
+    'family-hero': '👨‍👩‍👧‍👦',
+    'hero-family-teachers': '👨‍👩‍👧‍👦',
+    'teacher-guide': '👩‍🏫',
+    'kid-explorer': '🎒',
+} %}
+{% set fallbackCaptions = {
+    'family-hero': 'Family & Teachers',
+    'hero-family-teachers': 'Family & Teachers',
+    'teacher-guide': 'Friendly Teacher',
+    'kid-explorer': 'Young Explorer',
+} %}
+{% set charAlt = alt|default(defaultAlts[charVariant]|default('MAAK character illustration')) %}
+
+<div class="maak-character-spot maak-character-{{ charVariant }} maak-character-size-{{ charSize }}{% if extraClass is defined and extraClass %} {{ extraClass }}{% endif %}">
+    <img
+        src="{{ asset(pngFile) }}"
+        data-fallback-jpg="{{ asset(jpgFile) }}"
+        alt="{{ charAlt }}"
+        class="maak-character-img"
+        loading="{{ loading|default('lazy') }}"
+        onerror="if (!this.dataset.triedJpg && this.dataset.fallbackJpg) { this.dataset.triedJpg = '1'; this.src = this.dataset.fallbackJpg; } else { this.hidden = true; this.nextElementSibling.hidden = false; }"
+    >
+    <div class="maak-character-fallback" hidden aria-hidden="true">
+        <span class="maak-character-fallback-emoji">{{ fallbackEmojis[charVariant]|default('★') }}</span>
+        <small>{{ fallbackCaptions[charVariant]|default('MAAK') }}</small>
+    </div>
+</div>

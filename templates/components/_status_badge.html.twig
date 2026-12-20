@@ -1,0 +1,29 @@
+{% set key = status|default('')|trim|upper %}
+{% set variants = {
+    'DRAFT': 'neutral',
+    'NOT_SUBMITTED': 'neutral',
+    'UNPUBLISHED': 'neutral',
+    'ARCHIVED': 'muted',
+    'CANCELLED': 'muted',
+    'REFUNDED': 'muted',
+    'INACTIVE': 'muted',
+    'PENDING_REVIEW': 'warning',
+    'PENDING_VERIFICATION': 'warning',
+    'PENDING': 'warning',
+    'CHANGES_REQUESTED': 'attention',
+    'APPROVED': 'teal',
+    'VERIFIED': 'success',
+    'PUBLISHED': 'success',
+    'ACTIVE': 'success',
+    'PAID': 'success',
+    'COMPLETED': 'success',
+    'IN_PROGRESS': 'info',
+    'NOT_STARTED': 'neutral',
+    'SUSPENDED': 'danger',
+    'REJECTED': 'danger',
+    'FAILED': 'danger',
+    'DELETED': 'danger',
+} %}
+{% set variant = variants[key]|default('neutral') %}
+{% set displayLabel = label|default(key ? (key|replace({'_': ' '})|lower|capitalize) : 'Unknown') %}
+<span class="status-badge status-badge-{{ variant }}">{{ displayLabel }}</span>

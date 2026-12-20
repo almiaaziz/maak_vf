@@ -1,0 +1,64 @@
+{% set current = currentPage|default(1) %}
+{% set total = totalPages|default(1) %}
+{% set paramName = pageParam|default('page') %}
+{% set baseParams = routeParams|default({}) %}
+
+{% if total > 1 %}
+    <nav class="pagination-bar" aria-label="Pagination">
+        <div class="pagination-meta">
+            Page <strong>{{ current }}</strong> of <strong>{{ total }}</strong>
+            {% if totalItems is defined and totalItems is not null %}
+                <span>· {{ totalItems }} items</span>
+            {% endif %}
+        </div>
+
+        <ul class="pagination-list">
+            <li>
+                {% if current > 1 %}
+                    <a class="pagination-link" href="{{ path(route, baseParams|merge({(paramName): current - 1})) }}">← Previous</a>
+                {% else %}
+                    <span class="pagination-link is-disabled" aria-disabled="true">← Previous</span>
+                {% endif %}
+            </li>
+
+            {% set windowStart = max(1, current - 1) %}
+            {% set windowEnd = min(total, current + 1) %}
+
+            {% if windowStart > 1 %}
+                <li>
+                    <a class="pagination-link" href="{{ path(route, baseParams|merge({(paramName): 1})) }}">1</a>
+                </li>
+                {% if windowStart > 2 %}
+                    <li><span class="pagination-ellipsis" aria-hidden="true">…</span></li>
+                {% endif %}
+            {% endif %}
+
+            {% for page in windowStart..windowEnd %}
+                <li>
+                    {% if page == current %}
+                        <span class="pagination-link is-current" aria-current="page">{{ page }}</span>
+                    {% else %}
+                        <a class="pagination-link" href="{{ path(route, baseParams|merge({(paramName): page})) }}">{{ page }}</a>
+                    {% endif %}
+                </li>
+            {% endfor %}
+
+            {% if windowEnd < total %}
+                {% if windowEnd < total - 1 %}
+                    <li><span class="pagination-ellipsis" aria-hidden="true">…</span></li>
+                {% endif %}
+                <li>
+                    <a class="pagination-link" href="{{ path(route, baseParams|merge({(paramName): total})) }}">{{ total }}</a>
+                </li>
+            {% endif %}
+
+            <li>
+                {% if current < total %}
+                    <a class="pagination-link" href="{{ path(route, baseParams|merge({(paramName): current + 1})) }}">Next →</a>
+                {% else %}
+                    <span class="pagination-link is-disabled" aria-disabled="true">Next →</span>
+                {% endif %}
+            </li>
+        </ul>
+    </nav>
+{% endif %}

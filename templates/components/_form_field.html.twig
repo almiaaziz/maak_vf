@@ -1,0 +1,87 @@
+{% set fieldId = id|default('field_' ~ name|replace({'[': '_', ']': ''})) %}
+{% set fieldType = type|default('text') %}
+{% set hasError = error is defined and error is not empty %}
+{% set errorList = hasError ? (error is iterable ? error : [error]) : [] %}
+
+<div class="form-field {{ hasError ? 'has-error' : '' }} {{ class|default('') }}">
+    {% if fieldType == 'checkbox' %}
+        <label class="form-check" for="{{ fieldId }}">
+            <input
+                type="checkbox"
+                id="{{ fieldId }}"
+                name="{{ name }}"
+                value="{{ value|default('1') }}"
+                {% if checked|default(false) %}checked{% endif %}
+                {% if required|default(false) %}required{% endif %}
+                {% if disabled|default(false) %}disabled{% endif %}
+                {% if hasError %}aria-invalid="true" aria-describedby="{{ fieldId }}_error"{% endif %}
+            >
+            <span>{{ label }}{% if optional|default(false) %} <span class="optional">(optional)</span>{% endif %}</span>
+        </label>
+    {% else %}
+        <label class="form-label" for="{{ fieldId }}">
+            <span>{{ label }}{% if required|default(false) %} <span class="required-mark" aria-hidden="true">*</span>{% endif %}{% if optional|default(false) %} <span class="optional">(optional)</span>{% endif %}</span>
+        </label>
+
+        {% if fieldType == 'textarea' %}
+            <textarea
+                id="{{ fieldId }}"
+                name="{{ name }}"
+                rows="{{ rows|default(4) }}"
+                placeholder="{{ placeholder|default('') }}"
+                {% if maxlength is defined and maxlength is not null %}maxlength="{{ maxlength }}"{% endif %}
+                {% if required|default(false) %}required{% endif %}
+                {% if disabled|default(false) %}disabled{% endif %}
+                {% if readonly|default(false) %}readonly{% endif %}
+                {% if hasError %}aria-invalid="true" aria-describedby="{{ fieldId }}_error"{% endif %}
+            >{{ value|default('') }}</textarea>
+        {% elseif fieldType == 'select' %}
+            <select
+                id="{{ fieldId }}"
+                name="{{ name }}"
+                {% if required|default(false) %}required{% endif %}
+                {% if disabled|default(false) %}disabled{% endif %}
+                {% if hasError %}aria-invalid="true" aria-describedby="{{ fieldId }}_error"{% endif %}
+            >
+                {% if placeholder|default('') %}
+                    <option value="">{{ placeholder }}</option>
+                {% endif %}
+                {% for optionKey, optionItem in options|default([]) %}
+                    {% set optVal = optionItem is iterable and optionItem.value is defined ? optionItem.value : optionKey %}
+                    {% set optLabel = optionItem is iterable and optionItem.label is defined ? optionItem.label : optionItem %}
+                    <option value="{{ optVal }}" {% if (value|default('')) ~ '' == optVal ~ '' %}selected{% endif %}>{{ optLabel }}</option>
+                {% endfor %}
+            </select>
+        {% else %}
+            <input
+                type="{{ fieldType }}"
+                id="{{ fieldId }}"
+                name="{{ name }}"
+                {% if fieldType != 'file' %}value="{{ value|default('') }}"{% endif %}
+                {% if placeholder|default('') %}placeholder="{{ placeholder }}"{% endif %}
+                {% if autocomplete|default('') %}autocomplete="{{ autocomplete }}"{% endif %}
+                {% if accept|default('') %}accept="{{ accept }}"{% endif %}
+                {% if min is defined and min is not null %}min="{{ min }}"{% endif %}
+                {% if max is defined and max is not null %}max="{{ max }}"{% endif %}
+                {% if step is defined and step is not null %}step="{{ step }}"{% endif %}
+                {% if maxlength is defined and maxlength is not null %}maxlength="{{ maxlength }}"{% endif %}
+                {% if pattern|default('') %}pattern="{{ pattern }}"{% endif %}
+                {% if inputmode|default('') %}inputmode="{{ inputmode }}"{% endif %}
+                {% if required|default(false) %}required{% endif %}
+                {% if disabled|default(false) %}disabled{% endif %}
+                {% if readonly|default(false) %}readonly{% endif %}
+                {% if hasError %}aria-invalid="true" aria-describedby="{{ fieldId }}_error"{% endif %}
+            >
+        {% endif %}
+    {% endif %}
+
+    {% if help|default('') %}
+        <p class="form-help">{{ help }}</p>
+    {% endif %}
+
+    {% if hasError %}
+        <p id="{{ fieldId }}_error" class="form-error" role="alert">
+            {% for msg in errorList %}{{ msg }}{% if not loop.last %}<br>{% endif %}{% endfor %}
+        </p>
+    {% endif %}
+</div>

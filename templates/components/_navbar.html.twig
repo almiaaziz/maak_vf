@@ -6,11 +6,12 @@
         </a>
         <nav class="public-links" aria-label="Main navigation">
             <a href="{{ path('app_courses') }}">Courses</a>
-            <a href="{{ path('app_courses') }}#subjects">Subjects</a>
+            <a href="{{ path('app_home') }}#subjects">Subjects</a>
             <a href="{{ path('app_about') }}">How it works</a>
         </nav>
         <div class="nav-actions">
             {% if app.user %}
+                {% include 'components/_notification_bell.html.twig' %}
                 <a class="button button-ghost" href="{{ path('app_dashboard') }}">Dashboard</a>
                 <a class="button button-primary" href="{{ path('app_logout') }}">Log out <span aria-hidden="true">→</span></a>
             {% else %}
@@ -22,9 +23,13 @@
             <summary aria-label="Open navigation"><span></span><span></span><span></span></summary>
             <nav>
                 <a href="{{ path('app_courses') }}">Courses</a>
-                <a href="{{ path('app_courses') }}#subjects">Subjects</a>
+                <a href="{{ path('app_home') }}#subjects">Subjects</a>
                 <a href="{{ path('app_about') }}">How it works</a>
-                {% if app.user %}<a href="{{ path('app_dashboard') }}">Dashboard</a>{% else %}
+                {% if app.user %}
+                    <a href="{{ path('app_dashboard') }}">Dashboard</a>
+                    {% include 'components/_notification_bell.html.twig' with {mobile: true} %}
+                    <a href="{{ path('app_logout') }}">Log out</a>
+                {% else %}
                     <a href="{{ path('app_login') }}">Log in</a><a href="{{ path('app_register') }}">Create account</a>
                 {% endif %}
             </nav>
