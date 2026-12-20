@@ -1,0 +1,172 @@
+{% extends 'dashboard/_layout.html.twig' %}
+
+{% set roleName = 'Teacher' %}
+{% set navigation = [
+    {section:'dashboard', label:'⌂ Dashboard', route:'app_teacher_dashboard'},
+    {section:'courses', label:'▤ My Courses', route:'app_teacher_section', params:{section:'courses'}},
+] %}
+{% if is_granted('COURSE_CREATE') %}
+    {% set navigation = navigation|merge([
+        {section:'new-course', label:'＋ Create Course', route:'app_teacher_course_new'},
+    ]) %}
+{% endif %}
+{% set navigation = navigation|merge([
+    {section:'students', label:'♧ Students', route:'app_teacher_section', params:{section:'students'}},
+    {section:'sales', label:'▣ Sales', route:'app_teacher_section', params:{section:'sales'}},
+    {section:'notifications', label:'♢ Notifications', route:'app_teacher_section', params:{section:'notifications'}},
+    {section:'verification', label:'✓ Verification', route:'app_teacher_verification'},
+    {section:'profile', label:'◎ Profile', route:'app_teacher_profile'},
+    {section:'settings', label:'⚙ Settings', route:'app_teacher_section', params:{section:'settings'}}
+]) %}
+
+{% block sidebar_avatar %}
+    {% include 'components/_teacher_avatar.html.twig' with {
+        name: displayName,
+        initials: initial,
+        photoUrl: teacherPhotoUrl|default(null),
+        tone: teacherAvatarTone|default(null),
+        seed: profile ? profile.id : displayName,
+        size: 'sm',
+        decorative: true,
+    } only %}
+{% endblock %}
+
+{% block topbar_avatar %}
+    {% include 'components/_teacher_avatar.html.twig' with {
+        name: displayName,
+        initials: initial,
+        photoUrl: teacherPhotoUrl|default(null),
+        tone: teacherAvatarTone|default(null),
+        seed: profile ? profile.id : displayName,
+        size: 'sm',
+        extraClass: 'teacher-topbar-avatar-wrap',
+        decorative: true,
+    } only %}
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script>
+        (() => {
+            const initTeacherDrawer = () => {
+                const layout = document.querySelector('.dashboard-layout.theme-teacher');
+                if (!layout || layout.dataset.drawerReady === '1') {
+                    return;
+                }
+
+                const sidebar = layout.querySelector('.dashboard-sidebar');
+                const topbar = layout.querySelector('.dashboard-topbar');
+                const sidebarBrand = sidebar?.querySelector('.sidebar-brand');
+                if (!sidebar || !topbar) {
+                    return;
+                }
+
+                layout.dataset.drawerReady = '1';
+                layout.classList.add('has-drawer-js');
+
+                if (!sidebar.id) {
+                    sidebar.id = 'teacher-sidebar-drawer';
+                }
+
+                const toggleBtn = document.createElement('button');
+                toggleBtn.type = 'button';
+                toggleBtn.className = 'teacher-drawer-toggle';
+                toggleBtn.setAttribute('aria-controls', sidebar.id);
+                toggleBtn.setAttribute('aria-expanded', 'false');
+                toggleBtn.setAttribute('aria-label', 'Open navigation menu');
+                toggleBtn.innerHTML = '<span aria-hidden="true">☰</span>';
+                topbar.prepend(toggleBtn);
+
+                const closeBtn = document.createElement('button');
+                closeBtn.type = 'button';
+                closeBtn.className = 'teacher-drawer-close';
+                closeBtn.setAttribute('aria-label', 'Close navigation menu');
+                closeBtn.innerHTML = '<span aria-hidden="true">✕</span>';
+                if (sidebarBrand) {
+                    const headerRow = document.createElement('div');
+                    headerRow.className = 'teacher-sidebar-head';
+                    sidebarBrand.parentNode.insertBefore(headerRow, sidebarBrand);
+                    headerRow.appendChild(sidebarBrand);
+                    headerRow.appendChild(closeBtn);
+                } else {
+                    sidebar.prepend(closeBtn);
+                }
+
+                const backdrop = document.createElement('div');
+                backdrop.className = 'teacher-drawer-backdrop';
+                backdrop.hidden = true;
+                layout.appendChild(backdrop);
+
+                const setOpen = (open) => {
+                    layout.classList.toggle('is-drawer-open', open);
+                    backdrop.hidden = !open;
+                    toggleBtn.setAttribute('aria-expanded', String(open));
+                    if (open) {
+                        closeBtn.focus();
+                    } else {
+                        toggleBtn.focus();
+                    }
+                };
+
+                toggleBtn.addEventListener('click', () => {
+                    setOpen(!layout.classList.contains('is-drawer-open'));
+                });
+                closeBtn.addEventListener('click', () => setOpen(false));
+                backdrop.addEventListener('click', () => setOpen(false));
+
+                if (!window.__maakTeacherDrawerEscapeBound) {
+                    window.__maakTeacherDrawerEscapeBound = true;
+                    document.addEventListener('keydown', (event) => {
+                        if (event.key !== 'Escape') {
+                            return;
+                        }
+                        const activeLayout = document.querySelector('.dashboard-layout.theme-teacher.is-drawer-open');
+                        if (!activeLayout) {
+                            return;
+                        }
+                        activeLayout.classList.remove('is-drawer-open');
+                        const activeBackdrop = activeLayout.querySelector('.teacher-drawer-backdrop');
+                        if (activeBackdrop) {
+                            activeBackdrop.hidden = true;
+                        }
+                        const activeToggle = activeLayout.querySelector('.teacher-drawer-toggle');
+                        if (activeToggle) {
+                            activeToggle.setAttribute('aria-expanded', 'false');
+                            activeToggle.focus();
+                        }
+                    });
+
+                    window.addEventListener('resize', () => {
+                        if (window.innerWidth > 680) {
+                            const activeLayout = document.querySelector('.dashboard-layout.theme-teacher.is-drawer-open');
+                            if (activeLayout) {
+                                activeLayout.classList.remove('is-drawer-open');
+                                const activeBackdrop = activeLayout.querySelector('.teacher-drawer-backdrop');
+                                if (activeBackdrop) {
+                                    activeBackdrop.hidden = true;
+                                }
+                                const activeToggle = activeLayout.querySelector('.teacher-drawer-toggle');
+                                if (activeToggle) {
+                                    activeToggle.setAttribute('aria-expanded', 'false');
+                                }
+                            }
+                        }
+                    });
+                }
+
+                sidebar.querySelectorAll('.sidebar-nav a').forEach((link) => {
+                    link.addEventListener('click', () => {
+                        if (window.innerWidth <= 680 && layout.classList.contains('is-drawer-open')) {
+                            layout.classList.remove('is-drawer-open');
+                            backdrop.hidden = true;
+                            toggleBtn.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+                });
+            };
+
+            document.addEventListener('DOMContentLoaded', initTeacherDrawer);
+            document.addEventListener('turbo:load', initTeacherDrawer);
+        })();
+    </script>
+{% endblock %}

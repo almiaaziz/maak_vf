@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}{{ course.title }} — Learning space{% endblock %}
+{% block title %}{{ currentLesson.title }} — {{ course.title }}{% endblock %}
 
 {% block body %}
     <div class="learning-shell">
@@ -8,38 +8,129 @@
             <a href="{{ path('app_parent_dashboard') }}" class="brand">
                 <span class="brand-mark">▤</span>MAAK<span class="brand-dot">.</span>
             </a>
-            <a href="{{ path('app_course_show',{id:course.id}) }}" class="back-link">← Course overview</a>
+
+            <div class="learning-header-links">
+                <a href="{{ path('app_who_is_learning', {courseId: course.id}) }}" class="back-link">Switch learner</a>
+                <a href="{{ path('app_course_show', {id: course.id}) }}" class="back-link">← Course overview</a>
+            </div>
         </header>
+
+        <div class="learning-progress-bar-wrap">
+            <div class="learning-progress-meta">
+                <strong>Course progress</strong>
+                <span>{{ completedCount }} of {{ totalCount }} lessons completed ({{ progressPercent }}%)</span>
+            </div>
+            <div class="progress-track">
+                <span style="width: {{ progressPercent }}%"></span>
+            </div>
+        </div>
 
         <div class="learning-layout">
             <aside class="learning-curriculum">
                 <p class="eyebrow">Course curriculum</p>
                 <h2>{{ course.title }}</h2>
-                {% for section in course.sections %}
+                {% for section in sections %}
                     <details open>
                         <summary>{{ section.title }}</summary>
                         {% for lesson in section.lessons %}
-                            <div class="learning-lesson">
-                                ▷ <span>{{ lesson.title }}</span>
+                            <a
+                                class="learning-lesson {{ lesson.id == currentLesson.id ? 'is-active' : '' }} {{ lesson.completed ? 'is-completed' : '' }}"
+                                href="{{ path('app_learn', {courseId: course.id, lesson: lesson.id}) }}"
+                            >
+                                {% if lesson.completed %}
+                                    <span class="lesson-check" aria-label="Completed">✓</span>
+                                {% else %}
+                                    <span class="lesson-type">
+                                        {% if lesson.type == 'Video' %}
+                                            ▷
+                                        {% elseif lesson.type == 'PDF' %}
+                                            ▤
+                                        {% else %}
+                                            ▧
+                                        {% endif %}
+                                    </span>
+                                {% endif %}
+                                <span class="learning-lesson-title">{{ lesson.title }}</span>
                                 <small>{{ lesson.duration }}</small>
-                            </div>
+                            </a>
                         {% endfor %}
                     </details>
                 {% endfor %}
             </aside>
 
             <main class="learning-content">
-                <div class="video-placeholder">
-                    <span>▶</span>
-                    <p>Lesson player</p>
-                    <small>Video content will be connected to the Learning module.</small>
-                </div>
-                <p class="eyebrow">{{ course.subject }}</p>
-                <h1>{{ course.sections[0].lessons[0].title }}</h1>
+                {% include 'components/_flash.html.twig' %}
+
+                {% if currentLesson.type == 'Video' %}
+                    <div class="lesson-video-wrap">
+                        <video
+                            class="lesson-video"
+                            controls
+                            preload="metadata"
+                            poster="{{ asset('images/maak/' ~ course.image) }}"
+                        >
+                            <source src="{{ asset('videos/sample-lesson.mp4') }}" type="video/mp4">
+                            Your browser does not support HTML5 video playback.
+                        </video>
+                    </div>
+                {% else %}
+                    <div class="lesson-download-card">
+                        <div class="lesson-download-icon" aria-hidden="true">
+                            {{ currentLesson.type == 'PDF' ? '▤' : '▧' }}
+                        </div>
+                        <div class="lesson-download-info">
+                            <span class="tag">{{ currentLesson.type }} resource</span>
+                            <h2>{{ currentLesson.title }}</h2>
+                            <p>Download this {{ currentLesson.type|lower }} material to follow along or practice offline.</p>
+                        </div>
+                        <a
+                            class="button button-primary"
+                            href="{{ path('app_learn', {courseId: course.id, lesson: currentLesson.id, download: 1}) }}"
+                        >
+                            ↓ Download {{ currentLesson.type }}
+                        </a>
+                    </div>
+                {% endif %}
+
+                <p class="eyebrow learning-lesson-eyebrow">{{ course.subject }} · Lesson {{ currentLesson.id }} of {{ totalCount }}</p>
+                <h1>{{ currentLesson.title }}</h1>
                 <p>{{ course.subtitle }}</p>
+
                 <div class="lesson-actions">
-                    <button class="button button-outline">← Previous lesson</button>
-                    <button class="button button-primary">Mark as complete →</button>
+                    {% if prevLesson %}
+                        <a
+                            class="button button-outline"
+                            href="{{ path('app_learn', {courseId: course.id, lesson: prevLesson.id}) }}"
+                        >
+                            ← Previous lesson
+                        </a>
+                    {% else %}
+                        <button type="button" class="button button-outline button-disabled" disabled>← Previous lesson</button>
+                    {% endif %}
+
+                    <div class="lesson-actions-right">
+                        <form method="post" action="{{ path('app_learn_complete', {courseId: course.id}) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('learn_complete_' ~ course.id) }}">
+                            <input type="hidden" name="lesson" value="{{ currentLesson.id }}">
+                            <button
+                                type="submit"
+                                class="button {{ currentLesson.completed ? 'button-outline' : 'button-primary' }}"
+                            >
+                                {{ currentLesson.completed ? '✓ Completed' : 'Mark as complete ✓' }}
+                            </button>
+                        </form>
+
+                        {% if nextLesson %}
+                            <a
+                                class="button button-primary"
+                                href="{{ path('app_learn', {courseId: course.id, lesson: nextLesson.id}) }}"
+                            >
+                                Next lesson →
+                            </a>
+                        {% else %}
+                            <button type="button" class="button button-outline button-disabled" disabled>Next lesson →</button>
+                        {% endif %}
+                    </div>
                 </div>
             </main>
         </div>

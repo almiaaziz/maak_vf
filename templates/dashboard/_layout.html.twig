@@ -3,7 +3,7 @@
 {% block title %}{{ sectionTitle }} — MAAK{% endblock %}
 
 {% block body %}
-    <div class="dashboard-layout">
+    <div class="dashboard-layout theme-{{ roleName|lower }}">
         <aside class="dashboard-sidebar">
             <a href="{{ path('app_home') }}" class="brand sidebar-brand">
                 <span class="brand-mark">▤</span>MAAK<span class="brand-dot">.</span>
@@ -17,7 +17,9 @@
                 {% endfor %}
             </nav>
             <div class="sidebar-user">
-                <div class="user-avatar">{{ initial }}</div>
+                {% block sidebar_avatar %}
+                    <div class="user-avatar">{{ initial }}</div>
+                {% endblock %}
                 <div>
                     <strong>{{ displayName }}</strong>
                     <small>{{ roleName }}</small>
@@ -35,7 +37,10 @@
                 {% if roleName != 'Admin' %}
                     <a href="{{ path('app_courses') }}" class="topbar-browse">Explore courses ↗</a>
                 {% endif %}
-                <span class="topbar-avatar">{{ initial }}</span>
+                {% include 'components/_notification_bell.html.twig' %}
+                {% block topbar_avatar %}
+                    <span class="topbar-avatar">{{ initial }}</span>
+                {% endblock %}
             </header>
 
             <div class="dashboard-content">

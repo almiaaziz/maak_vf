@@ -1,0 +1,39 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Who is learning? — MAAK{% endblock %}
+
+{% block body %}
+    <div class="auth-shell">
+        <a href="{{ path('app_home') }}" class="brand auth-brand">
+            <span class="brand-mark">▤</span>MAAK<span class="brand-dot">.</span>
+        </a>
+
+        <div class="auth-card auth-card-wide">
+            <a class="back-link" href="{{ path('app_parent_dashboard') }}">← Back to parent dashboard</a>
+            <p class="eyebrow">Family learning space</p>
+            <h1>Who is learning?</h1>
+            <p class="auth-intro">Select a child profile and enter their 4-digit PIN to continue.</p>
+
+            <div class="learner-grid">
+                {% for child in children %}
+                    <a
+                        class="learner-card"
+                        href="{{ path('app_learn_pin', courseId ? {childId: child.id, courseId: courseId} : {childId: child.id}) }}"
+                    >
+                        <span class="child-avatar {{ loop.index is even ? 'child-teal' : '' }}">
+                            {{ child.firstName|slice(0, 1)|upper }}
+                        </span>
+                        <strong>{{ child.firstName }}</strong>
+                        <small>{{ child.schoolLevel }}</small>
+                        <span class="learner-action">Enter PIN →</span>
+                    </a>
+                {% else %}
+                    <div class="empty-state compact">
+                        <h2>No child profiles</h2>
+                        <p>Add a child profile in your parent dashboard first.</p>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+{% endblock %}

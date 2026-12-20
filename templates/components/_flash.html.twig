@@ -1,0 +1,30 @@
+{% set flashMap = messages is defined ? messages : app.flashes %}
+{% set icons = {
+    'success': '✓',
+    'error': '!',
+    'danger': '!',
+    'warning': '▲',
+    'info': 'i',
+    'notice': 'i',
+} %}
+{% set typeAliases = {
+    'danger': 'error',
+    'notice': 'info',
+} %}
+
+{% if flashMap is not empty %}
+    <div class="flash-stack" aria-live="polite">
+        {% for type, list in flashMap %}
+            {% set variant = typeAliases[type]|default(type) %}
+            {% if variant not in ['success', 'error', 'warning', 'info'] %}
+                {% set variant = 'info' %}
+            {% endif %}
+            {% for message in (list is iterable ? list : [list]) %}
+                <div class="flash-message flash-{{ variant }}" role="{{ variant == 'error' ? 'alert' : 'status' }}">
+                    <span class="flash-icon" aria-hidden="true">{{ icons[type]|default('i') }}</span>
+                    <div class="flash-text">{{ message }}</div>
+                </div>
+            {% endfor %}
+        {% endfor %}
+    </div>
+{% endif %}

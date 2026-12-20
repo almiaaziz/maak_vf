@@ -1,104 +1,225 @@
-{% extends 'base.html.twig' %}
+{% extends 'dashboard/teacher/_layout.html.twig' %}
 
-{% block title %}Create a course — MAAK{% endblock %}
+{% block title %}{{ isEdit ? 'Edit course' : 'Create a course' }} — MAAK{% endblock %}
 
-{% block body %}
-    <div class="dashboard-layout">
-        <aside class="dashboard-sidebar">
-            <a href="{{ path('app_home') }}" class="brand sidebar-brand">
-                <span class="brand-mark">▤</span>MAAK<span class="brand-dot">.</span>
-            </a>
-            <div class="sidebar-caption">Creator studio</div>
-            <nav class="sidebar-nav">
-                <a href="{{ path('app_teacher_dashboard') }}">
-                    ⌂ <span>Dashboard</span>
-                </a>
-                <a href="{{ path('app_teacher_section', {section: 'courses'}) }}">
-                    ▤ <span>My Courses</span>
-                </a>
-                <a class="active" href="{{ path('app_teacher_course_new') }}">
-                    ＋ <span>Create Course</span>
-                </a>
-            </nav>
-        </aside>
+{% block dashboard_content %}
+    {% include 'components/_flash.html.twig' %}
 
-        <main class="dashboard-main">
-            <header class="dashboard-topbar">
-                <a href="{{ path('app_teacher_dashboard') }}">← Back to dashboard</a>
-            </header>
+    <nav class="teacher-breadcrumbs" aria-label="Breadcrumb">
+        <a href="{{ path('app_teacher_section', {section: 'courses'}) }}">Courses</a>
+        <span aria-hidden="true">›</span>
+        {% if isEdit and course.id %}
+            <a href="{{ path('app_teacher_course_curriculum', {id: course.id}) }}">{{ course.title }}</a>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">Edit info</span>
+        {% else %}
+            <span aria-current="page">Create course</span>
+        {% endif %}
+    </nav>
 
-            <div class="dashboard-content">
-                {% for message in app.flashes('success') %}
-                    <div class="alert-success">{{ message }}</div>
-                {% endfor %}
+    <div class="dashboard-heading">
+        <div>
+            <p class="eyebrow">Creator studio</p>
+            <h1>{{ isEdit ? 'Edit course' : 'Create a course' }}</h1>
+            <p>Organize your course metadata, pricing in minor units, learning objectives, and prerequisites.</p>
+        </div>
+        <div class="child-progress-header-actions">
+            {% if isEdit %}
+                {% include 'components/_status_badge.html.twig' with {status: course.status.value} only %}
+                {% if course.id %}
+                    <a class="button button-outline" href="{{ path('app_teacher_course_curriculum', {id: course.id}) }}">Curriculum →</a>
+                {% endif %}
+            {% endif %}
+            <a class="button button-outline" href="{{ path('app_teacher_section', {section: 'courses'}) }}">← My courses</a>
+        </div>
+    </div>
 
-                <div class="dashboard-heading">
-                    <div>
-                        <p class="eyebrow">Creator studio</p>
-                        <h1>Create a course</h1>
-                        <p>Build your course step by step and submit it for review.</p>
-                    </div>
+    <div class="panel-card">
+        <div class="builder-steps">
+            <span class="current">01 Information</span>
+            {% if isEdit and course.id %}
+                <a href="{{ path('app_teacher_course_curriculum', {id: course.id}) }}">02 Curriculum</a>
+            {% else %}
+                <span>02 Curriculum</span>
+            {% endif %}
+            <span>03 Content</span>
+            <span>04 Pricing</span>
+            <span>05 Preview</span>
+            <span>06 Submit</span>
+        </div>
+
+        {{ form_start(courseForm, {attr: {class: 'auth-form teacher-form-sections', novalidate: 'novalidate'}}) }}
+            {{ form_errors(courseForm) }}
+
+            <section class="teacher-form-section">
+                <div class="teacher-form-section-head">
+                    <h2>1. Basic information</h2>
+                    <p>Introduce your course clearly so parents know what learners will gain.</p>
                 </div>
 
-                <div class="panel-card">
-                    <div class="builder-steps">
-                        <span class="current">01 Information</span>
-                        <span>02 Curriculum</span>
-                        <span>03 Content</span>
-                        <span>04 Pricing</span>
-                        <span>05 Preview</span>
-                        <span>06 Submit</span>
+                <div class="form-grid">
+                    <div class="form-field full-field {{ courseForm.title.vars.errors|length > 0 ? 'has-error' : '' }}">
+                        {{ form_label(courseForm.title) }}
+                        {{ form_widget(courseForm.title) }}
+                        <p class="form-help">Clear, descriptive title shown on course cards and search results (max 255 characters).</p>
+                        {{ form_errors(courseForm.title) }}
                     </div>
 
-                    <form class="auth-form form-grid" method="post" action="{{ path('app_teacher_course_new') }}" enctype="multipart/form-data">
-                        <input type="hidden" name="_token" value="{{ csrf_token('course_new') }}">
+                    <div class="form-field full-field {{ courseForm.shortDescription.vars.errors|length > 0 ? 'has-error' : '' }}">
+                        {{ form_label(courseForm.shortDescription) }}
+                        {{ form_widget(courseForm.shortDescription) }}
+                        <p class="form-help">One-sentence pitch displayed below the title in the course catalogue (max 255 characters).</p>
+                        {{ form_errors(courseForm.shortDescription) }}
+                    </div>
 
-                        <label class="full-field">
-                            Course title
-                            <input name="title" placeholder="e.g. Algebra Essentials" required maxlength="255">
-                        </label>
+                    <div class="form-field full-field {{ courseForm.description.vars.errors|length > 0 ? 'has-error' : '' }}">
+                        {{ form_label(courseForm.description) }}
+                        {{ form_widget(courseForm.description) }}
+                        <p class="form-help">Full overview of how the course is structured and taught. Required before submitting for review.</p>
+                        {{ form_errors(courseForm.description) }}
+                    </div>
 
-                        <label class="full-field">
-                            Short description
-                            <textarea name="description" rows="3" placeholder="What will learners gain from this course?"></textarea>
-                        </label>
-
-                        <label>
-                            Subject
-                            <select name="subject">
-                                <option>Mathematics</option>
-                                <option>Physics</option>
-                                <option>Chemistry</option>
-                                <option>English</option>
-                                <option>French</option>
-                            </select>
-                        </label>
-
-                        <label>
-                            School level
-                            <select name="school_level">
-                                <option>Primary</option>
-                                <option>Middle school</option>
-                                <option>High school</option>
-                            </select>
-                        </label>
-
-                        <label>
-                            Price (DT)
-                            <input type="number" name="price" min="0" step="1" placeholder="25">
-                        </label>
-
-                        <label>
-                            Course thumbnail
-                            <input type="file" name="thumbnail" accept="image/*">
-                        </label>
-
-                        <button class="button button-primary full-field" type="submit">Save draft and continue →</button>
-                    </form>
-
-                    <p class="muted tiny">Course creation UI is migrated; persistence and media upload will be wired to the Course domain.</p>
+                    <div class="form-field full-field {{ courseForm.thumbnail.vars.errors|length > 0 ? 'has-error' : '' }}">
+                        {{ form_label(courseForm.thumbnail) }}
+                        {{ form_widget(courseForm.thumbnail) }}
+                        <p class="form-help">
+                            {% if course.thumbnailKey %}
+                                Current thumbnail stored as <strong>{{ course.thumbnailKey }}</strong>. Upload a new JPG, PNG, or WEBP (max 2 MB) to replace it.
+                            {% else %}
+                                Optional 16:9 cover image (JPG, PNG, or WEBP, max 2 MB).
+                            {% endif %}
+                        </p>
+                        {{ form_errors(courseForm.thumbnail) }}
+                    </div>
                 </div>
+            </section>
+
+            <section class="teacher-form-section">
+                <div class="teacher-form-section-head">
+                    <h2>2. Subject, language &amp; school levels</h2>
+                    <p>Help Tunisian families filter and discover your course accurately.</p>
+                </div>
+
+                <div class="form-grid">
+                    {# TEMPORARY: Replace with Subject entity relation once Subject exists. #}
+                    <div class="form-field {{ courseForm.subject.vars.errors|length > 0 ? 'has-error' : '' }}">
+                        {{ form_label(courseForm.subject) }}
+                        {{ form_widget(courseForm.subject) }}
+                        <p class="form-help">Temporary subject list until the Subject entity is implemented.</p>
+                        {{ form_errors(courseForm.subject) }}
+                    </div>
+
+                    <div class="form-field {{ courseForm.language.vars.errors|length > 0 ? 'has-error' : '' }}">
+                        {{ form_label(courseForm.language) }}
+                        {{ form_widget(courseForm.language) }}
+                        <p class="form-help">Primary language spoken in your video lessons and documents.</p>
+                        {{ form_errors(courseForm.language) }}
+                    </div>
+
+                    {# TEMPORARY: Replace with SchoolLevel entity relation once SchoolLevel exists. #}
+                    <div class="form-field full-field {{ courseForm.levels.vars.errors|length > 0 ? 'has-error' : '' }}">
+                        {{ form_label(courseForm.levels) }}
+                        <div class="checkbox-group" role="group" aria-label="School levels">
+                            {% for choice in courseForm.levels %}
+                                <label class="checkbox-pill">
+                                    {{ form_widget(choice) }}
+                                    <span>{{ choice.vars.label }}</span>
+                                </label>
+                            {% endfor %}
+                        </div>
+                        <p class="form-help">Select at least one target school cycle (temporary list until the SchoolLevel entity exists).</p>
+                        {{ form_errors(courseForm.levels) }}
+                    </div>
+                </div>
+            </section>
+
+            <section class="teacher-form-section">
+                <div class="teacher-form-section-head">
+                    <h2>3. Pricing</h2>
+                    <p>Set your course price in minor units so calculations remain exact.</p>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-field {{ courseForm.priceMinor.vars.errors|length > 0 ? 'has-error' : '' }}">
+                        {{ form_label(courseForm.priceMinor) }}
+                        {{ form_widget(courseForm.priceMinor) }}
+                        <p class="form-help">Enter minor units (e.g. 25000 = 25.000 TND, or 2500 = 25.00 EUR/USD). Must be greater than 0 to submit for review.</p>
+                        {{ form_errors(courseForm.priceMinor) }}
+                    </div>
+
+                    <div class="form-field {{ courseForm.currency.vars.errors|length > 0 ? 'has-error' : '' }}">
+                        {{ form_label(courseForm.currency) }}
+                        {{ form_widget(courseForm.currency) }}
+                        <p class="form-help">Currency used at checkout (TND uses 3 decimals; EUR/USD use 2).</p>
+                        {{ form_errors(courseForm.currency) }}
+                    </div>
+                </div>
+            </section>
+
+            <section class="teacher-form-section">
+                <div class="teacher-form-section-head">
+                    <h2>4. Learning objectives &amp; prerequisites</h2>
+                    <p>List concrete takeaways learners will master and any prior knowledge they need.</p>
+                </div>
+
+                <div class="form-grid">
+                    <div
+                        class="form-field full-field {{ courseForm.learningObjectives.vars.errors|length > 0 ? 'has-error' : '' }}"
+                        data-controller="collection"
+                        data-collection-index-value="{{ courseForm.learningObjectives|length }}"
+                        data-collection-prototype-value="{{ form_widget(courseForm.learningObjectives.vars.prototype)|e('html_attr') }}"
+                    >
+                        {{ form_label(courseForm.learningObjectives) }}
+                        <div class="repeater-list" data-collection-target="list">
+                            {% for objectiveField in courseForm.learningObjectives %}
+                                <div class="repeater-row" data-collection-row>
+                                    {{ form_widget(objectiveField) }}
+                                    <button type="button" class="button button-sm button-danger-outline" data-action="click->collection#remove">Remove</button>
+                                </div>
+                                {{ form_errors(objectiveField) }}
+                            {% endfor %}
+                        </div>
+                        <div class="repeater-footer">
+                            <button type="button" class="button button-sm button-outline" data-action="click->collection#add">＋ Add objective</button>
+                        </div>
+                        <p class="form-help">Add at least one clear skill or exam goal learners will gain from this course.</p>
+                        {{ form_errors(courseForm.learningObjectives) }}
+                    </div>
+
+                    <div
+                        class="form-field full-field {{ courseForm.prerequisites.vars.errors|length > 0 ? 'has-error' : '' }}"
+                        data-controller="collection"
+                        data-collection-index-value="{{ courseForm.prerequisites|length }}"
+                        data-collection-prototype-value="{{ form_widget(courseForm.prerequisites.vars.prototype)|e('html_attr') }}"
+                    >
+                        {{ form_label(courseForm.prerequisites) }}
+                        <div class="repeater-list" data-collection-target="list">
+                            {% for prerequisiteField in courseForm.prerequisites %}
+                                <div class="repeater-row" data-collection-row>
+                                    {{ form_widget(prerequisiteField) }}
+                                    <button type="button" class="button button-sm button-danger-outline" data-action="click->collection#remove">Remove</button>
+                                </div>
+                                {{ form_errors(prerequisiteField) }}
+                            {% endfor %}
+                        </div>
+                        <div class="repeater-footer">
+                            <button type="button" class="button button-sm button-outline" data-action="click->collection#add">＋ Add prerequisite</button>
+                        </div>
+                        <p class="form-help">Optional — list earlier topics or materials learners should have ready.</p>
+                        {{ form_errors(courseForm.prerequisites) }}
+                    </div>
+                </div>
+            </section>
+
+            <div class="teacher-form-actions">
+                <a class="button button-outline" href="{{ path('app_teacher_section', {section: 'courses'}) }}">Cancel</a>
+                {% if isEdit and course.id %}
+                    <a class="button button-outline" href="{{ path('app_teacher_course_curriculum', {id: course.id}) }}">Curriculum →</a>
+                {% endif %}
+                <button class="button button-primary" type="submit">
+                    {{ isEdit ? 'Save changes →' : 'Save draft →' }}
+                </button>
             </div>
-        </main>
+        {{ form_end(courseForm) }}
     </div>
 {% endblock %}

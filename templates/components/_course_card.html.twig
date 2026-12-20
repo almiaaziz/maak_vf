@@ -1,28 +1,55 @@
 <article class="course-card">
-    <a class="course-image-link" href="#{{ path('app_course_show', {id: course.id}) }}">
-        <img src="{{ asset('images/maak/' ~ course.image) }}" alt="{{ course.subject }} course" class="course-image">
-        <span class="course-subject">{{ course.subject }}</span>
+    <a class="course-image-link" href="{{ path('app_course_show', {id: course.id}) }}">
+        <img src="{{ asset('images/maak/' ~ course.image|default('course-math.jpg')) }}" alt="{{ course.title }} course" class="course-image">
+        <span class="course-subject">{{ course.subject|default(course.language|default('Course')) }}</span>
     </a>
     <div class="course-card-content">
         <div class="course-meta">
-            <span>{{ course.level }}</span>
+            <span>
+                {%- if course.level is defined and course.level -%}
+                    {{ course.level }}{% if course.language is defined and course.language %} · {{ course.language }}{% endif %}
+                {%- elseif course.language is defined and course.language -%}
+                    {{ course.language }}
+                {%- else -%}
+                    Course
+                {%- endif -%}
+            </span>
             <span>◷ {{ course.duration }}</span>
         </div>
         <h3>
             <a href="{{ path('app_course_show', {id: course.id}) }}">{{ course.title }}</a>
         </h3>
-        <p class="course-teacher">
-            By <a href="{{ path('app_teacher_public', {id: course.teacherId}) }}">{{ course.teacher }}</a>
-        </p>
-        <div class="course-rating">
-            <strong>★ {{ course.rating }}</strong>
-            <span>({{ course.reviews }} reviews)</span>
-            <span class="lesson-count">▤ {{ course.lessonCount }} lessons</span>
+        <div class="course-teacher course-teacher-row">
+            {% include 'components/_teacher_avatar.html.twig' with {
+                name: course.teacher,
+                initials: course.teacherInitials|default(null),
+                photoUrl: course.teacherPhotoUrl|default(null),
+                tone: course.teacherAvatarTone|default(null),
+                seed: course.teacherId|default(course.teacher),
+                size: 'xs',
+                decorative: true,
+            } only %}
+            <span>
+                By {% if course.teacherId %}
+                    <a href="{{ path('app_teacher_public', {id: course.teacherId}) }}">{{ course.teacher }}</a>
+                {% else %}
+                    <span>{{ course.teacher }}</span>
+                {% endif %}
+            </span>
+        </div>
+        <div class="course-rating" aria-label="{{ course.rating is not null ? ('Rated ' ~ course.rating|number_format(1) ~ ' out of 5') : 'No reviews yet' }}">
+            {% if course.rating is not null %}
+                <strong>★ {{ course.rating|number_format(1) }}</strong>
+                <span>({{ course.reviews|default(0) }} reviews)</span>
+            {% else %}
+                <span>★ No reviews yet</span>
+            {% endif %}
+            <span class="lesson-count">▤ {{ course.lessonCount }} {{ course.lessonCount == 1 ? 'lesson' : 'lessons' }}</span>
         </div>
         <div class="course-card-bottom">
             <div class="price">
-                <strong>{{ course.price }} DT</strong>
-                {% if course.oldPrice is defined %}
+                <strong>{{ course.priceFormatted|default(course.price ~ ' DT') }}</strong>
+                {% if course.oldPrice is defined and course.oldPrice %}
                     <del>{{ course.oldPrice }} DT</del>
                 {% endif %}
             </div>

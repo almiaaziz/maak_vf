@@ -1,0 +1,35 @@
+{% if app.user %}
+    {% set unreadCount = count|default(unread_notifications_count|default(0)) %}
+    {% if is_granted('ROLE_ADMIN') %}
+        {% set notificationsUrl = path('app_admin_section', {section: 'notifications'}) %}
+    {% elseif is_granted('ROLE_TEACHER') %}
+        {% set notificationsUrl = path('app_teacher_section', {section: 'notifications'}) %}
+    {% elseif is_granted('ROLE_PARENT') %}
+        {% set notificationsUrl = path('app_parent_section', {section: 'notifications'}) %}
+    {% else %}
+        {% set notificationsUrl = path('app_dashboard') %}
+    {% endif %}
+
+    {% if mobile|default(false) %}
+        <a class="mobile-notif-link" href="{{ notificationsUrl }}">
+            <span>Notifications</span>
+            {% if unreadCount > 0 %}
+                <span class="notification-badge-inline">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+            {% endif %}
+        </a>
+    {% else %}
+        <a
+            class="notification-bell"
+            href="{{ notificationsUrl }}"
+            aria-label="Notifications{% if unreadCount > 0 %} ({{ unreadCount }} unread){% endif %}"
+            title="Notifications"
+        >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            {% if unreadCount > 0 %}
+                <span class="notification-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+            {% endif %}
+        </a>
+    {% endif %}
+{% endif %}

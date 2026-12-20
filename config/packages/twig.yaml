@@ -1,5 +1,7 @@
 twig:
     file_name_pattern: '*.twig'
+    globals:
+        unread_notifications_count: 3
 
 when@test:
     twig:

@@ -1,0 +1,58 @@
+framework:
+    workflows:
+        course_moderation:
+            type: 'state_machine'
+            marking_store:
+                type: 'method'
+                property: 'status'
+            supports:
+                - App\Entity\Course
+            initial_marking: !php/enum App\Enum\CourseStatus::DRAFT
+            places:
+                - !php/enum App\Enum\CourseStatus::DRAFT
+                - !php/enum App\Enum\CourseStatus::PENDING_REVIEW
+                - !php/enum App\Enum\CourseStatus::CHANGES_REQUESTED
+                - !php/enum App\Enum\CourseStatus::APPROVED
+                - !php/enum App\Enum\CourseStatus::PUBLISHED
+                - !php/enum App\Enum\CourseStatus::UNPUBLISHED
+                - !php/enum App\Enum\CourseStatus::SUSPENDED
+                - !php/enum App\Enum\CourseStatus::ARCHIVED
+            transitions:
+                submit_for_review:
+                    from:
+                        - !php/enum App\Enum\CourseStatus::DRAFT
+                        - !php/enum App\Enum\CourseStatus::CHANGES_REQUESTED
+                    to: !php/enum App\Enum\CourseStatus::PENDING_REVIEW
+                approve:
+                    from: !php/enum App\Enum\CourseStatus::PENDING_REVIEW
+                    to: !php/enum App\Enum\CourseStatus::APPROVED
+                request_changes:
+                    from: !php/enum App\Enum\CourseStatus::PENDING_REVIEW
+                    to: !php/enum App\Enum\CourseStatus::CHANGES_REQUESTED
+                publish:
+                    from:
+                        - !php/enum App\Enum\CourseStatus::APPROVED
+                        - !php/enum App\Enum\CourseStatus::UNPUBLISHED
+                    to: !php/enum App\Enum\CourseStatus::PUBLISHED
+                unpublish:
+                    from: !php/enum App\Enum\CourseStatus::PUBLISHED
+                    to: !php/enum App\Enum\CourseStatus::UNPUBLISHED
+                suspend:
+                    from:
+                        - !php/enum App\Enum\CourseStatus::APPROVED
+                        - !php/enum App\Enum\CourseStatus::PUBLISHED
+                        - !php/enum App\Enum\CourseStatus::UNPUBLISHED
+                    to: !php/enum App\Enum\CourseStatus::SUSPENDED
+                restore:
+                    from: !php/enum App\Enum\CourseStatus::SUSPENDED
+                    to: !php/enum App\Enum\CourseStatus::UNPUBLISHED
+                archive:
+                    from:
+                        - !php/enum App\Enum\CourseStatus::DRAFT
+                        - !php/enum App\Enum\CourseStatus::PENDING_REVIEW
+                        - !php/enum App\Enum\CourseStatus::CHANGES_REQUESTED
+                        - !php/enum App\Enum\CourseStatus::APPROVED
+                        - !php/enum App\Enum\CourseStatus::PUBLISHED
+                        - !php/enum App\Enum\CourseStatus::UNPUBLISHED
+                        - !php/enum App\Enum\CourseStatus::SUSPENDED
+                    to: !php/enum App\Enum\CourseStatus::ARCHIVED

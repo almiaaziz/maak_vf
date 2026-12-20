@@ -5,30 +5,132 @@
 {% block body %}
     {% include 'components/_navbar.html.twig' %}
 
-    <main>
-        <section class="hero">
-            <img src="{{ asset('images/maak/maak-hero.jpg') }}" alt="A parent helping children learn together" class="hero-photo">
-            <div class="hero-shade"></div>
-            <div class="page-wrap hero-content">
-                <span class="eyebrow-pill"><span>✦</span> Learning feels better together</span>
-                <h1>Learn more.<br>Spend less.<br><em>Grow together.</em></h1>
-                <p>Discover affordable courses created by university students and help every learner progress at their own pace.</p>
-                <div class="hero-actions">
-                    <a href="{{ path('app_courses') }}" class="button button-primary button-lg">Explore courses <span>→</span></a>
-                    <a href="{{ path('app_register_teacher') }}" class="button button-outline button-lg">Become a teacher <span>↗</span></a>
+    <main class="home-storybook">
+        <section class="hero hero-storybook" data-controller="playful-scene">
+            <div class="hero-ambient-clouds" aria-hidden="true">
+                <span class="sky-puff sky-puff-1" data-playful-scene-target="parallax" data-parallax-depth="-10"></span>
+                <span class="sky-puff sky-puff-2" data-playful-scene-target="parallax" data-parallax-depth="12"></span>
+                <span class="sky-puff sky-puff-3" data-playful-scene-target="parallax" data-parallax-depth="-6"></span>
+            </div>
+
+            <div class="page-wrap hero-storybook-grid">
+                <div class="hero-content hero-storybook-copy">
+                    <span class="eyebrow-pill">
+                        <span>✦</span>
+                        Primary &amp; Middle school · Grades 1–9 (ages 6–15)
+                    </span>
+                    <h1>
+                        Learn more.<br>
+                        Spend less.<br>
+                        <em class="yellow-underline">Grow together.</em>
+                    </h1>
+                    <p>
+                        Clear, joyful video &amp; worksheet lessons created by verified university teachers — parents pick courses with confidence, and kids love learning at home.
+                    </p>
+                    <div class="hero-actions">
+                        <a href="{{ path('app_courses') }}" class="button button-primary button-lg">Explore courses <span aria-hidden="true">→</span></a>
+                        <a href="{{ path('app_register_teacher') }}" class="button button-outline button-lg">Become a teacher <span aria-hidden="true">↗</span></a>
+                    </div>
+                    <div class="hero-trust">
+                        <span class="avatar-stack">
+                            {% for teacherItem in featuredTeachers|default([]) %}
+                                {% include 'components/_teacher_avatar.html.twig' with {
+                                    name: teacherItem.name,
+                                    initials: teacherItem.initials,
+                                    photoUrl: teacherItem.photoUrl|default(null),
+                                    tone: teacherItem.avatarTone|default(null),
+                                    seed: teacherItem.id|default(teacherItem.name),
+                                    size: 'xs',
+                                    decorative: true,
+                                } only %}
+                            {% else %}
+                                <i>MK</i>
+                            {% endfor %}
+                        </span>
+                        <span>Trusted by families &amp; verified student mentors</span>
+                    </div>
                 </div>
-                <div class="hero-trust">
-                    <span class="avatar-stack"><i>AB</i><i>YT</i><i>IM</i></span> Made for every kind of learner
+
+                <div class="hero-stage" aria-label="Interactive illustration of a happy family and teachers waving">
+                    {# Floating storybook props with gentle mouse parallax #}
+                    <div class="floating-prop prop-star-1" data-playful-scene-target="parallax" data-parallax-depth="18" aria-hidden="true">
+                        <svg viewBox="0 0 40 40"><path d="M20 3l4.9 10.6 11.6 1.4-8.6 8 2.3 11.5L20 28.8 9.8 34.5l2.3-11.5-8.6-8 11.6-1.4z" fill="#ffd23f" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round"/></svg>
+                    </div>
+                    <div class="floating-prop prop-star-2" data-playful-scene-target="parallax" data-parallax-depth="-14" aria-hidden="true">
+                        <svg viewBox="0 0 36 36"><path d="M18 4l3.8 8.2 9 1.1-6.6 6.2 1.7 8.9L18 24l-7.9 4.4 1.7-8.9-6.6-6.2 9-1.1z" fill="#a78bfa" stroke="#7c3aed" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                    </div>
+                    <div class="floating-prop prop-book" data-playful-scene-target="parallax" data-parallax-depth="14" aria-hidden="true">
+                        <svg viewBox="0 0 56 44"><rect x="4" y="6" width="24" height="32" rx="4" fill="#16a394"/><rect x="28" y="6" width="24" height="32" rx="4" fill="#38bdf8"/><path d="M8 10h18v24H8zM30 10h18v24H30z" fill="#fffdf7"/><path d="M12 16h10M12 21h9M34 16h10M34 21h8" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/></svg>
+                    </div>
+                    <div class="floating-prop prop-pencil" data-playful-scene-target="parallax" data-parallax-depth="-16" aria-hidden="true">
+                        <svg viewBox="0 0 56 56"><g transform="rotate(-32 28 28)"><rect x="21" y="10" width="14" height="28" rx="3" fill="#ffd23f" stroke="#d97706" stroke-width="1.8"/><rect x="21" y="6" width="14" height="7" rx="3" fill="#ff7b6b"/><polygon points="21,38 35,38 28,50" fill="#fde68a" stroke="#d97706" stroke-width="1.6" stroke-linejoin="round"/><polygon points="25.5,45 30.5,45 28,50" fill="#172554"/></g></svg>
+                    </div>
+
+                    {# Multilingual greeting speech bubbles #}
+                    <div class="speech-bubble bubble-en" data-playful-scene-target="parallax" data-parallax-depth="9">
+                        <span>👋</span> Hello!
+                    </div>
+                    <div class="speech-bubble bubble-fr" data-playful-scene-target="parallax" data-parallax-depth="-8">
+                        <span>✨</span> Bonjour!
+                    </div>
+                    <div class="speech-bubble bubble-ar" dir="rtl" lang="ar" data-playful-scene-target="parallax" data-parallax-depth="10">
+                        <span>☀️</span> مرحبا
+                    </div>
+
+                    {# Main original 3D character centerpiece #}
+                    <div class="hero-characters-wrap" data-playful-scene-target="parallax" data-parallax-depth="5">
+                        {% include 'components/_character_spot.html.twig' with {
+                            variant: 'family-hero',
+                            size: 'hero',
+                            loading: 'eager',
+                            extraClass: 'hero-character-anim',
+                        } only %}
+                    </div>
+
+                    {# Draggable stickers (mouse, touch & arrow keys) #}
+                    <button
+                        type="button"
+                        class="draggable-sticker sticker-gold"
+                        data-playful-scene-target="sticker"
+                        aria-label="Draggable gold star sticker. Drag or use arrow keys to move."
+                    >
+                        <span>★</span>
+                        <b>Super learner!</b>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="draggable-sticker sticker-coral"
+                        data-playful-scene-target="sticker"
+                        aria-label="Draggable grades badge sticker. Drag or use arrow keys to move."
+                    >
+                        <span>🎨</span>
+                        <b>Grades 1–9</b>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="draggable-sticker sticker-mint"
+                        data-playful-scene-target="sticker"
+                        aria-label="Draggable book club sticker. Drag or use arrow keys to move."
+                    >
+                        <span>📖</span>
+                        <b>Play &amp; learn</b>
+                    </button>
+
+                    <p class="hero-sticker-hint">✦ Drag the stickers around or wave hello!</p>
                 </div>
             </div>
+
+            {% include 'components/_cloud_divider.html.twig' with {position: 'bottom', fill: '#fffdf7'} only %}
         </section>
 
-        <section class="stats-strip">
+        <section class="stats-strip stats-storybook">
             <div class="page-wrap stats-grid">
-                <div><strong>500+</strong><span>Courses <small>· illustrative</small></span></div>
-                <div><strong>200+</strong><span>Teachers <small>· illustrative</small></span></div>
-                <div><strong>1,500+</strong><span>Learners <small>· illustrative</small></span></div>
-                <div><strong>20+</strong><span>Subjects <small>· illustrative</small></span></div>
+                <div><strong>{{ homeStats.coursesCount|default(0) }}</strong><span>Published courses</span></div>
+                <div><strong>{{ homeStats.teachersCount|default(0) }}</strong><span>Verified teachers</span></div>
+                <div><strong>{{ homeStats.lessonsCount|default(0) }}</strong><span>Video &amp; PDF lessons</span></div>
+                <div><strong>{{ homeStats.familiesCount|default(0) }}</strong><span>Registered families</span></div>
             </div>
         </section>
 
@@ -36,92 +138,115 @@
             <div class="section-heading">
                 <div>
                     <p class="eyebrow">Made for curious minds</p>
-                    <h2>Courses worth exploring</h2>
+                    <h2 class="heading-underline">Courses worth exploring</h2>
                     <p>Clear lessons, real progress, accessible prices.</p>
                 </div>
-                <a href="{{ path('app_courses') }}" class="text-link">View all courses <span>→</span></a>
+                <a href="{{ path('app_courses') }}" class="text-link">View all courses <span aria-hidden="true">→</span></a>
             </div>
-            <div class="course-grid">
-                {% for course in courses %}
-                    {% include 'components/_course_card.html.twig' with {course: course} %}
-                {% endfor %}
-            </div>
-        </section>
-
-        <section class="section-space subjects-section" id="subjects">
-            <div class="page-wrap">
-                <p class="eyebrow">Follow your curiosity</p>
-                <h2>Explore by subject</h2>
-                <div class="subject-grid">
-                    {% set icons = ['∑','⚛','⚗','✿','Aa','文','⌘','</>'] %}
-                    {% for subject in subjects %}
-                        <a class="subject-card" href="{{ path('app_courses', {subject: subject}) }}">
-                            <span>{{ icons[loop.index0] }}</span>
-                            <strong>{{ subject }}</strong>
-                            <b>↗</b>
-                        </a>
+            {% if courses is not empty %}
+                <div class="course-grid">
+                    {% for course in courses %}
+                        {% include 'components/_course_card.html.twig' with {course: course} %}
                     {% endfor %}
                 </div>
-            </div>
+            {% else %}
+                <div class="empty-state compact empty-with-character">
+                    {% include 'components/_character_spot.html.twig' with {
+                        variant: 'kid-explorer',
+                        size: 'md',
+                    } only %}
+                    <h2>No published courses yet</h2>
+                    <p>Published courses from verified MAAK teachers will appear here as soon as they pass review.</p>
+                    <a class="button button-primary" href="{{ path('app_courses') }}">Browse catalogue</a>
+                </div>
+            {% endif %}
         </section>
 
-        <section class="section-space page-wrap">
-            <div class="center-heading">
-                <p class="eyebrow">Simple from the start</p>
-                <h2>A better way to keep learning</h2>
+        <section class="subjects-band">
+            {% include 'components/_cloud_divider.html.twig' with {position: 'top', fill: '#fffdf7'} only %}
+            <div class="section-space subjects-section" id="subjects">
+                <div class="page-wrap">
+                    <p class="eyebrow">Follow your curiosity</p>
+                    <h2 class="heading-underline">Explore by subject</h2>
+                    <div class="subject-grid">
+                        {% set icons = ['∑','⚛','⚗','✿','Aa','文','⌘','</>'] %}
+                        {% for subject in subjects %}
+                            <a class="subject-card" href="{{ path('app_courses', {subject: subject}) }}">
+                                <span>{{ icons[loop.index0]|default('✦') }}</span>
+                                <strong>{{ subject }}</strong>
+                                <b>↗</b>
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
             </div>
-            <div class="steps-grid">
-                <article>
-                    <span class="step-icon">⌕</span>
-                    <b>01</b>
-                    <h3>Find a course</h3>
-                    <p>Explore subjects and choose a course that fits your learner.</p>
-                </article>
-                <article>
-                    <span class="step-icon">▷</span>
-                    <b>02</b>
-                    <h3>Learn at your pace</h3>
-                    <p>Follow bite-sized lessons whenever it works for your family.</p>
-                </article>
-                <article>
-                    <span class="step-icon">✧</span>
-                    <b>03</b>
-                    <h3>See the progress</h3>
-                    <p>Track each child’s learning and celebrate every step forward.</p>
-                </article>
+            {% include 'components/_cloud_divider.html.twig' with {position: 'bottom', fill: '#f0f7ff'} only %}
+        </section>
+
+        <section class="section-space steps-band">
+            <div class="page-wrap">
+                <div class="center-heading">
+                    <p class="eyebrow">Simple from the start</p>
+                    <h2 class="heading-underline">A happier way to keep learning</h2>
+                </div>
+                <div class="steps-grid">
+                    <article class="step-card">
+                        <span class="step-icon">⌕</span>
+                        <b>01</b>
+                        <h3>Parents pick a course</h3>
+                        <p>Browse by subject, language, and level with transparent prices and free lesson previews.</p>
+                    </article>
+                    <article class="step-card">
+                        <span class="step-icon step-icon-lavender">▷</span>
+                        <b>02</b>
+                        <h3>Kids learn in a safe zone</h3>
+                        <p>Each child signs into their own cheerful learning profile with a 4-digit PIN and distraction-free lessons.</p>
+                    </article>
+                    <article class="step-card">
+                        <span class="step-icon step-icon-coral">✧</span>
+                        <b>03</b>
+                        <h3>Celebrate every milestone</h3>
+                        <p>Parents track completed videos and practice sheets while kids earn momentum step by step.</p>
+                    </article>
+                </div>
             </div>
         </section>
 
         <section class="teacher-cta">
+            {% include 'components/_cloud_divider.html.twig' with {position: 'top', fill: '#dff1ff'} only %}
             <div class="page-wrap teacher-cta-inner">
                 <div>
                     <p class="eyebrow">Share what you know</p>
-                    <h2>Turn your knowledge into an opportunity.</h2>
-                    <p>Create clear, helpful courses and make quality learning more accessible.</p>
-                    <a href="{{ path('app_register_teacher') }}" class="button button-primary button-lg">Become a teacher <span>→</span></a>
+                    <h2 class="heading-underline">Turn your knowledge into a classroom kids love.</h2>
+                    <p>Verify your university status, record bite-sized lessons for primary &amp; middle school (Grades 1–9, ages 6–15), and earn while helping young learners shine.</p>
+                    <a href="{{ path('app_register_teacher') }}" class="button button-primary button-lg">Become a teacher <span aria-hidden="true">→</span></a>
                 </div>
-                <div class="teacher-illustration">
-                    <div class="teacher-note">✦ Your knowledge matters</div>
-                    <div class="teacher-orbit">MAAK<span>Academy</span></div>
+                <div class="teacher-illustration teacher-character-stage">
+                    <div class="teacher-note">✦ Verified student mentors</div>
+                    {% include 'components/_character_spot.html.twig' with {
+                        variant: 'teacher-guide',
+                        size: 'lg',
+                    } only %}
                     <div class="teacher-note note-bottom">Teach · Inspire · Grow</div>
                 </div>
             </div>
+            {% include 'components/_cloud_divider.html.twig' with {position: 'bottom', fill: '#fffdf7'} only %}
         </section>
 
         <section class="section-space family-section">
             <div class="page-wrap family-grid">
                 <div>
                     <p class="eyebrow">Built for families</p>
-                    <h2>One account. Multiple children. Shared learning.</h2>
-                    <p>Buy a course once and every child in your account can learn from it. Follow each child’s progress individually, all in one place.</p>
-                    <a href="{{ path('app_register_parent') }}" class="button button-primary button-lg">Start as a parent <span>→</span></a>
+                    <h2 class="heading-underline">One parent account. Every child included.</h2>
+                    <p>Buy a course once and unlock it for every child profile in your family. Follow each learner’s progress individually in one simple dashboard.</p>
+                    <a href="{{ path('app_register_parent') }}" class="button button-primary button-lg">Start as a parent <span aria-hidden="true">→</span></a>
                 </div>
                 <div class="family-card">
                     <div class="family-parent">
                         <span class="family-icon">♧</span>
                         <div>
                             <strong>Parent account</strong>
-                            <small>Your family’s learning space</small>
+                            <small>Manage children, purchases &amp; progress</small>
                         </div>
                     </div>
                     <div class="family-connector"></div>
@@ -141,10 +266,16 @@
         </section>
 
         <section class="section-space page-wrap bottom-cta">
-            <p class="eyebrow">Your next step starts here</p>
-            <h2>Ready to learn together?</h2>
-            <p>Find the right course for your family and make progress, one lesson at a time.</p>
-            <a class="button button-primary button-lg" href="{{ path('app_courses') }}">Explore all courses <span>→</span></a>
+            <div class="bottom-cta-card">
+                {% include 'components/_character_spot.html.twig' with {
+                    variant: 'kid-explorer',
+                    size: 'sm',
+                } only %}
+                <p class="eyebrow">Your next adventure starts here</p>
+                <h2 class="heading-underline">Ready to learn together?</h2>
+                <p>Explore courses made for primary &amp; middle school (Grades 1–9, ages 6–15) and help your children make joyful progress, one lesson at a time.</p>
+                <a class="button button-primary button-lg" href="{{ path('app_courses') }}">Explore all courses <span aria-hidden="true">→</span></a>
+            </div>
         </section>
     </main>
 

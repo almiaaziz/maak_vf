@@ -1,0 +1,46 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Payment failed — MAAK{% endblock %}
+
+{% block body %}
+    <div class="auth-shell">
+        <a href="{{ path('app_home') }}" class="brand auth-brand">
+            <span class="brand-mark">▤</span>MAAK<span class="brand-dot">.</span>
+        </a>
+
+        <div class="auth-card payment-result">
+            <span class="payment-icon payment-icon-failed">!</span>
+            <p class="eyebrow">Payment not completed</p>
+            <h1>{{ purchase.status == 'CANCELLED' ? 'Payment was cancelled' : 'Payment could not be processed' }}</h1>
+            <p class="auth-intro">No charge was completed. You can retry the payment for <strong>{{ course.title }}</strong> at any time.</p>
+
+            <div class="payment-summary-box">
+                <div>
+                    <span>Course</span>
+                    <strong>{{ course.title }}</strong>
+                </div>
+                <div>
+                    <span>Reference</span>
+                    <strong>{{ purchase.reference }}</strong>
+                </div>
+                <div>
+                    <span>Amount</span>
+                    <strong>{{ purchase.amount }} {{ purchase.currency }}</strong>
+                </div>
+                <div>
+                    <span>Status</span>
+                    {% include 'components/_status_badge.html.twig' with {status: purchase.status} only %}
+                </div>
+            </div>
+
+            <div class="payment-actions">
+                <a href="{{ path('app_checkout', {courseId: course.id}) }}" class="button button-primary button-full button-lg">
+                    Try again →
+                </a>
+                <a href="{{ path('app_courses') }}" class="button button-outline button-full">
+                    Back to courses
+                </a>
+            </div>
+        </div>
+    </div>
+{% endblock %}

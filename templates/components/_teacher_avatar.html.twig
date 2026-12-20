@@ -1,0 +1,62 @@
+{% set avatarName = name|default('Teacher') %}
+{% set avatarSize = size|default('md') %}
+{% if initials is defined and initials is not empty %}
+    {% set avatarInitials = initials|slice(0, 2)|upper %}
+{% else %}
+    {% set parts = avatarName|trim|split(' ') %}
+    {% if parts|length >= 2 %}
+        {% set avatarInitials = (parts[0]|slice(0, 1) ~ parts[1]|slice(0, 1))|upper %}
+    {% else %}
+        {% set avatarInitials = (avatarName|trim|slice(0, 2)|default('T'))|upper %}
+    {% endif %}
+{% endif %}
+
+{% set paletteSize = 8 %}
+{% if tone is defined and tone is not null %}
+    {% set toneIndex = (tone matches '/^-?\\d+$/' ? (tone + 0) : 0) % paletteSize %}
+    {% if toneIndex < 0 %}
+        {% set toneIndex = toneIndex + paletteSize %}
+    {% endif %}
+{% else %}
+    {% set rawSeed = (seed|default(avatarName)) ~ '' %}
+    {% if rawSeed matches '/^\\d+$/' %}
+        {% set toneIndex = (rawSeed + 0) % paletteSize %}
+    {% else %}
+        {% set chars = '0123456789abcdefghijklmnopqrstuvwxyz' %}
+        {% set acc = 0 %}
+        {% for c in rawSeed|lower|split('') %}
+            {% set pos = 0 %}
+            {% for a in chars|split('') %}
+                {% if a == c %}{% set pos = loop.index %}{% endif %}
+            {% endfor %}
+            {% set acc = acc + (pos * loop.index) %}
+        {% endfor %}
+        {% set toneIndex = acc % paletteSize %}
+    {% endif %}
+{% endif %}
+
+<span
+    class="teacher-avatar-badge teacher-avatar-size-{{ avatarSize }} teacher-avatar-tone-{{ toneIndex }}{% if extraClass is defined and extraClass %} {{ extraClass }}{% endif %}"
+    {% if decorative|default(false) %}aria-hidden="true"{% endif %}
+>
+    {% if photoUrl is defined and photoUrl %}
+        <img
+            src="{{ photoUrl }}"
+            alt="{{ decorative|default(false) ? '' : ('Profile photo of ' ~ avatarName) }}"
+            class="teacher-avatar-img"
+            loading="lazy"
+        >
+    {% else %}
+        <span class="teacher-avatar-initials">{{ avatarInitials }}</span>
+        {% if showCharacterFallback|default(false) %}
+            <img
+                src="{{ asset('images/maak/characters/teacher-guide.png') }}"
+                data-fallback-jpg="{{ asset('images/maak/characters/teacher-guide.jpg') }}"
+                alt=""
+                class="teacher-avatar-char-badge"
+                aria-hidden="true"
+                onerror="if (!this.dataset.triedJpg && this.dataset.fallbackJpg) { this.dataset.triedJpg = '1'; this.src = this.dataset.fallbackJpg; } else { this.remove(); }"
+            >
+        {% endif %}
+    {% endif %}
+</span>

@@ -1,0 +1,55 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Enter PIN for {{ child.firstName }} — MAAK{% endblock %}
+
+{% block body %}
+    <div class="auth-shell">
+        <a href="{{ path('app_home') }}" class="brand auth-brand">
+            <span class="brand-mark">▤</span>MAAK<span class="brand-dot">.</span>
+        </a>
+
+        <div class="auth-card">
+            <a
+                class="back-link"
+                href="{{ path('app_who_is_learning', courseId ? {courseId: courseId} : {}) }}"
+            >
+                ← Choose another learner
+            </a>
+
+            <div class="pin-learner-header">
+                <span class="child-avatar">{{ child.firstName|slice(0, 1)|upper }}</span>
+                <div>
+                    <p class="eyebrow">Learner PIN</p>
+                    <h1>Hi, {{ child.firstName }}</h1>
+                    <p class="muted">{{ child.schoolLevel }}</p>
+                </div>
+            </div>
+
+            <form
+                class="auth-form"
+                method="post"
+                action="{{ path('app_learn_pin', courseId ? {childId: child.id, courseId: courseId} : {childId: child.id}) }}"
+            >
+                <input type="hidden" name="_token" value="{{ csrf_token('learn_pin_' ~ child.id) }}">
+
+                {% include 'components/_form_field.html.twig' with {
+                    name: 'pin',
+                    label: '4-digit PIN',
+                    type: 'password',
+                    placeholder: '••••',
+                    maxlength: 4,
+                    pattern: '[0-9]{4}',
+                    inputmode: 'numeric',
+                    autocomplete: 'one-time-code',
+                    required: true,
+                    help: 'Enter any 4 digits (e.g. 1234) for demo access.',
+                    error: error|default(null),
+                } only %}
+
+                <button class="button button-primary button-full button-lg" type="submit">
+                    Open learning space →
+                </button>
+            </form>
+        </div>
+    </div>
+{% endblock %}
