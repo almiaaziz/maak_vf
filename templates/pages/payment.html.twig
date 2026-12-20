@@ -9,11 +9,60 @@
         </a>
 
         <div class="auth-card payment-result">
-            <span class="payment-icon">✓</span>
+            <span class="payment-icon {{ purchase.status in ['FAILED', 'CANCELLED'] ? 'payment-icon-failed' : '' }}">
+                {{ purchase.status == 'PAID' ? '✓' : (purchase.status in ['FAILED', 'CANCELLED'] ? '!' : '◷') }}
+            </span>
+
             <p class="eyebrow">Payment status</p>
-            <h1>{{ state == 'success' ? 'Payment complete' : 'Payment is being prepared' }}</h1>
-            <p class="auth-intro">{{ state == 'success' ? 'Your course is ready to learn.' : 'This is a simulated payment step for the current MVP.' }}</p>
-            <a href="{{ path('app_courses') }}" class="button button-primary button-full">Back to courses →</a>
+            <h1>
+                {% if purchase.status == 'PAID' %}
+                    Payment confirmed
+                {% elseif purchase.status == 'FAILED' %}
+                    Payment failed
+                {% elseif purchase.status == 'CANCELLED' %}
+                    Payment cancelled
+                {% else %}
+                    Awaiting payment confirmation
+                {% endif %}
+            </h1>
+            <p class="auth-intro">
+                This is a simulated payment step before redirecting to the payment gateway result.
+            </p>
+
+            <div class="payment-summary-box">
+                <div>
+                    <span>Course</span>
+                    <strong>{{ course.title }}</strong>
+                </div>
+                <div>
+                    <span>Reference</span>
+                    <strong>{{ purchase.reference }}</strong>
+                </div>
+                <div>
+                    <span>Amount</span>
+                    <strong>{{ purchase.amount }} {{ purchase.currency }}</strong>
+                </div>
+                <div>
+                    <span>Status</span>
+                    {% include 'components/_status_badge.html.twig' with {status: purchase.status} only %}
+                </div>
+            </div>
+
+            <div class="payment-actions">
+                <a href="{{ path('app_payment_success', {courseId: course.id}) }}" class="button button-primary button-full">
+                    Simulate payment success →
+                </a>
+                <a href="{{ path('app_payment_failed', {courseId: course.id}) }}" class="button button-outline button-full">
+                    Simulate payment failed
+                </a>
+                <a href="{{ path('app_payment_status', {courseId: course.id, status: 'CANCELLED'}) }}" class="button button-ghost button-full">
+                    Preview cancelled status
+                </a>
+            </div>
+
+            <p class="auth-switch">
+                <a href="{{ path('app_checkout', {courseId: course.id}) }}">← Back to checkout</a>
+            </p>
         </div>
     </div>
 {% endblock %}

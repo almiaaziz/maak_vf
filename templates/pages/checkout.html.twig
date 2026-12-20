@@ -7,30 +7,62 @@
 
     <main class="page-wrap checkout-page">
         <div class="page-intro">
-            <p class="eyebrow">Almost there</p>
-            <h1>Complete your order</h1>
-            <p>Your purchase gives every child in your parent account access to this course.</p>
+            <p class="eyebrow">Checkout</p>
+            <h1>Complete your purchase</h1>
+            <p>Review your order summary below. One purchase gives every child in your family access.</p>
         </div>
 
         <div class="checkout-grid">
             <section class="panel-card">
-                <h2>Order summary</h2>
+                <div class="checkout-card-head">
+                    <h2>Order summary</h2>
+                    {% include 'components/_status_badge.html.twig' with {status: purchase.status} only %}
+                </div>
+
                 <div class="checkout-course">
-                    <img src="{{ asset('images/maak/' ~ course.image) }}">
+                    <img src="{{ asset('images/maak/' ~ course.image) }}" alt="{{ course.title }}">
                     <div>
                         <strong>{{ course.title }}</strong>
-                        <small>{{ course.teacher }} · {{ course.duration }}</small>
+                        <small>{{ course.teacher }} · {{ course.level }} · {{ course.duration }}</small>
                     </div>
                 </div>
+
+                <dl class="checkout-summary-rows">
+                    <div>
+                        <dt>Course</dt>
+                        <dd>{{ purchase.courseTitle }}</dd>
+                    </div>
+                    <div>
+                        <dt>Order reference</dt>
+                        <dd>{{ purchase.reference }}</dd>
+                    </div>
+                    <div>
+                        <dt>Amount</dt>
+                        <dd>{{ purchase.amount }}</dd>
+                    </div>
+                    <div>
+                        <dt>Currency</dt>
+                        <dd>{{ purchase.currency }}</dd>
+                    </div>
+                    <div>
+                        <dt>Purchase status</dt>
+                        <dd>{% include 'components/_status_badge.html.twig' with {status: purchase.status} only %}</dd>
+                    </div>
+                </dl>
+
                 <div class="checkout-total">
-                    <span>Total</span>
-                    <strong>{{ course.price }} DT</strong>
+                    <span>Total due</span>
+                    <strong>{{ purchase.amount }} {{ purchase.currency }}</strong>
                 </div>
-                <form method="post" action="{{ path('app_payment_status',{courseId:course.id}) }}">
+
+                <form method="post" action="{{ path('app_payment_status', {courseId: course.id}) }}">
                     <input type="hidden" name="_token" value="{{ csrf_token('checkout') }}">
-                    <button class="button button-primary button-full button-lg" type="submit">Continue to payment →</button>
+                    <button class="button button-primary button-full button-lg" type="submit">
+                        Pay {{ purchase.amount }} {{ purchase.currency }} →
+                    </button>
                 </form>
-                <p class="muted tiny">Demo checkout preview. Payment processing will be connected to the Checkout domain.</p>
+
+                <p class="muted tiny">Demo checkout preview. Payment processing will be connected to the Payment gateway.</p>
             </section>
 
             <aside class="checkout-aside">

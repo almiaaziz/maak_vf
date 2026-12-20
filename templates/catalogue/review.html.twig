@@ -1,0 +1,83 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Write a review — {{ course.title }} — MAAK{% endblock %}
+
+{% block body %}
+    {% include 'components/_navbar.html.twig' %}
+
+    <main class="page-wrap review-page">
+        <div class="page-intro">
+            <div class="breadcrumbs">
+                <a href="{{ path('app_home') }}">Home</a>
+                <span>/</span>
+                <a href="{{ path('app_courses') }}">Courses</a>
+                <span>/</span>
+                <a href="{{ path('app_course_show', {id: course.id}) }}">{{ course.title }}</a>
+                <span>/</span>
+                <span>Review</span>
+            </div>
+            <p class="eyebrow">Share your feedback</p>
+            <h1>Write a review</h1>
+            <p>Help other families decide if this course is the right fit.</p>
+        </div>
+
+        <section class="panel-card review-form-card">
+            <div class="checkout-course">
+                <img src="{{ asset('images/maak/' ~ course.image) }}" alt="{{ course.title }}">
+                <div>
+                    <strong>{{ course.title }}</strong>
+                    <small>{{ course.teacher }} · {{ course.subject }} · {{ course.level }}</small>
+                </div>
+            </div>
+
+            {% include 'components/_flash.html.twig' %}
+
+            <form class="auth-form review-form" method="post" action="{{ path('app_course_review', {id: course.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('course_review_' ~ course.id) }}">
+
+                <div class="form-field {{ errors.rating|default('') ? 'has-error' : '' }}">
+                    <span class="form-label">
+                        <span>Your rating <span class="required-mark" aria-hidden="true">*</span></span>
+                    </span>
+                    <div class="star-rating" role="radiogroup" aria-label="Rating from 1 to 5 stars">
+                        {% for star in 5..1 %}
+                            <input
+                                type="radio"
+                                id="rating-{{ star }}"
+                                name="rating"
+                                value="{{ star }}"
+                                {% if (formData.rating|default(0)) == star %}checked{% endif %}
+                                {% if loop.first %}required{% endif %}
+                            >
+                            <label for="rating-{{ star }}" title="{{ star }} {{ star == 1 ? 'star' : 'stars' }}">★</label>
+                        {% endfor %}
+                    </div>
+                    <p class="form-help">Select from 1 (poor) to 5 (excellent) stars.</p>
+                    {% if errors.rating|default('') %}
+                        <p class="form-error" role="alert">{{ errors.rating }}</p>
+                    {% endif %}
+                </div>
+
+                {% include 'components/_form_field.html.twig' with {
+                    name: 'comment',
+                    label: 'Your review comment',
+                    type: 'textarea',
+                    rows: 5,
+                    maxlength: 1000,
+                    value: formData.comment|default(''),
+                    placeholder: 'What did your child enjoy or learn from this course?',
+                    help: 'Maximum 1000 characters.',
+                    optional: true,
+                    error: errors.comment|default(null),
+                } only %}
+
+                <div class="review-form-actions">
+                    <a class="button button-outline" href="{{ path('app_course_show', {id: course.id}) }}">Cancel</a>
+                    <button class="button button-primary" type="submit">Submit review →</button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    {% include 'components/_footer.html.twig' %}
+{% endblock %}

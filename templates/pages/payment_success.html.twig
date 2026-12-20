@@ -1,0 +1,52 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Payment successful — MAAK{% endblock %}
+
+{% block body %}
+    {% set myCoursesUrl = is_granted('ROLE_PARENT')
+        ? path('app_parent_section', {section: 'courses'})
+        : (is_granted('ROLE_TEACHER')
+            ? path('app_teacher_section', {section: 'courses'})
+            : (app.user ? path('app_dashboard') : path('app_courses'))) %}
+
+    <div class="auth-shell">
+        <a href="{{ path('app_home') }}" class="brand auth-brand">
+            <span class="brand-mark">▤</span>MAAK<span class="brand-dot">.</span>
+        </a>
+
+        <div class="auth-card payment-result">
+            <span class="payment-icon">✓</span>
+            <p class="eyebrow">Payment complete</p>
+            <h1>Thank you for your purchase</h1>
+            <p class="auth-intro">Your family now has full access to <strong>{{ course.title }}</strong>.</p>
+
+            <div class="payment-summary-box">
+                <div>
+                    <span>Course</span>
+                    <strong>{{ course.title }}</strong>
+                </div>
+                <div>
+                    <span>Reference</span>
+                    <strong>{{ purchase.reference }}</strong>
+                </div>
+                <div>
+                    <span>Amount paid</span>
+                    <strong>{{ purchase.amount }} {{ purchase.currency }}</strong>
+                </div>
+                <div>
+                    <span>Status</span>
+                    {% include 'components/_status_badge.html.twig' with {status: purchase.status} only %}
+                </div>
+            </div>
+
+            <div class="payment-actions">
+                <a href="{{ myCoursesUrl }}" class="button button-primary button-full button-lg">
+                    Go to my courses →
+                </a>
+                <a href="{{ path('app_learn', {courseId: course.id}) }}" class="button button-outline button-full">
+                    Start learning
+                </a>
+            </div>
+        </div>
+    </div>
+{% endblock %}
