@@ -1,29 +1,1085 @@
-{% extends 'dashboard/_layout.html.twig' %}
-{% set roleName = 'Teacher' %}
-{% set navigation = [
-    {section:'dashboard', label:'⌂ Dashboard', route:'app_teacher_dashboard'},
-    {section:'courses', label:'▤ My Courses', route:'app_teacher_section', params:{section:'courses'}},
-    {section:'new-course', label:'＋ Create Course', route:'app_teacher_course_new'},
-    {section:'students', label:'♧ Students', route:'app_teacher_section', params:{section:'students'}},
-    {section:'sales', label:'▣ Sales', route:'app_teacher_section', params:{section:'sales'}},
-    {section:'notifications', label:'♢ Notifications', route:'app_teacher_section', params:{section:'notifications'}},
-    {section:'profile', label:'◎ Profile', route:'app_teacher_section', params:{section:'profile'}},
-    {section:'settings', label:'⚙ Settings', route:'app_teacher_section', params:{section:'settings'}}
-] %}
+{% extends 'dashboard/teacher/_layout.html.twig' %}
+
 {% block dashboard_content %}
-{% if section == 'dashboard' %}
-<div class="dashboard-heading"><div><p class="eyebrow">Creator studio</p><h1>Welcome back, {{ displayName }} 👋</h1><p>Here’s a snapshot of your teaching activity.</p></div><a class="button button-primary" href="{{ path('app_teacher_course_new') }}">＋ Create course</a></div>
-<div class="metric-grid"><div class="metric-card"><span>▤</span><small>Courses</small><strong>{{ courses|length }}</strong><em>Available in your catalogue</em></div><div class="metric-card"><span>◷</span><small>Verification</small><strong>{{ profile ? profile.verificationStatus|default('Not submitted') : 'Profile missing' }}</strong><em>Account verification status</em></div><div class="metric-card"><span>◎</span><small>University</small><strong>{{ profile and profile.university ? profile.university : 'Not provided' }}</strong><em>Academic information</em></div></div>
-<div class="dashboard-section-head"><div><h2>My courses</h2><p>Manage your published and draft courses.</p></div><a href="{{ path('app_teacher_section', {section:'courses'}) }}" class="text-link">View all →</a></div>
-<div class="mini-course-list">{% for course in courses|slice(0,3) %}<div class="mini-course"><img src="{{ asset('images/maak/' ~ course.image) }}" alt="{{ course.title }}"><div><strong>{{ course.title }}</strong><small>{{ course.subject }} · {{ course.lessonCount }} lessons</small></div></div>{% else %}<p>No courses are associated with this teacher yet.</p>{% endfor %}</div>
-{% elseif section == 'profile' %}
-<div class="dashboard-heading"><div><p class="eyebrow">Teacher account</p><h1>My Profile</h1><p>Your personal and academic information.</p></div></div>
-<div class="panel-card"><dl><dt>Name</dt><dd>{{ displayName }}</dd><dt>Email</dt><dd>{{ app.user.userIdentifier }}</dd><dt>University</dt><dd>{{ profile and profile.university ? profile.university : 'Not provided' }}</dd><dt>Field of study</dt><dd>{{ profile and profile.fieldOfStudy ? profile.fieldOfStudy : 'Not provided' }}</dd><dt>Academic degree</dt><dd>{{ profile and profile.academicDegree ? profile.academicDegree : 'Not provided' }}</dd><dt>Verification status</dt><dd>{{ profile ? profile.verificationStatus|default('Not submitted') : 'Profile missing' }}</dd></dl></div>
-{% elseif section == 'courses' %}
-<div class="dashboard-heading"><div><p class="eyebrow">Teacher workspace</p><h1>My Courses</h1><p>Manage your courses.</p></div><a class="button button-primary" href="{{ path('app_teacher_course_new') }}">＋ Create course</a></div>
-<div class="mini-course-list">{% for course in courses %}<div class="mini-course"><img src="{{ asset('images/maak/' ~ course.image) }}" alt="{{ course.title }}"><div><strong>{{ course.title }}</strong><small>{{ course.subject }}</small></div></div>{% else %}<p>No courses available.</p>{% endfor %}</div>
-{% else %}
-<div class="dashboard-heading"><div><p class="eyebrow">Teacher workspace</p><h1>{{ sectionTitle }}</h1><p>Manage your teaching {{ section|replace({'-':' '}) }}.</p></div></div>
-<div class="panel-card"><div class="empty-state compact"><h2>{{ sectionTitle }} workspace</h2><p>This module will be connected when its backend functionality is implemented.</p></div></div>
-{% endif %}
+    {% include 'components/_flash.html.twig' %}
+
+    {% if section == 'dashboard' %}
+        {% set summary = dashboardSummary %}
+        {% set statusCounts = summary.statusCounts %}
+        {% set courseRows = summary.courseRows %}
+        {% set needsAttention = summary.needsAttention %}
+        {% set publishedCount = statusCounts.PUBLISHED|default(0) %}
+        {% set courseCount = courses|length %}
+        {% set publishRatio = courseCount > 0 ? ((publishedCount / courseCount) * 100)|round : 0 %}
+
+        {# 1. Welcome Studio Banner #}
+        <section class="studio-welcome-banner" aria-labelledby="studio-welcome-heading">
+            <div class="studio-welcome-identity">
+                {% include 'components/_teacher_avatar.html.twig' with {
+                    name: displayName,
+                    initials: initial,
+                    photoUrl: teacherPhotoUrl|default(null),
+                    tone: teacherAvatarTone|default(null),
+                    seed: profile ? profile.id : displayName,
+                    size: 'lg',
+                    extraClass: 'studio-welcome-avatar',
+                } only %}
+                <div class="studio-welcome-copy">
+                    <div class="studio-welcome-kicker">
+                        <p class="eyebrow">Creator studio</p>
+                        {% include 'components/_status_badge.html.twig' with {status: verificationStatus} only %}
+                    </div>
+                    <h1 id="studio-welcome-heading">Welcome back, {{ displayName }}</h1>
+                    <p>
+                        {% if courseCount == 0 %}
+                            Your studio is ready — {{ isVerified ? 'create your first course to reach learners across Tunisia.' : 'complete your university verification to start publishing courses.' }}
+                        {% else %}
+                            Managing {{ courseCount }} {{ courseCount == 1 ? 'course' : 'courses' }} · {{ summary.totalSections }} {{ summary.totalSections == 1 ? 'section' : 'sections' }} · {{ summary.totalLessons }} {{ summary.totalLessons == 1 ? 'lesson' : 'lessons' }} ({{ summary.totalDurationFormatted }} total content).
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+
+            <div class="studio-welcome-actions">
+                {% if is_granted('COURSE_CREATE') %}
+                    <a class="button button-primary button-lg" href="{{ path('app_teacher_course_new') }}">＋ Create course</a>
+                    {% if profile and profile.id and isVerified %}
+                        <a class="button button-outline" href="{{ path('app_teacher_public', {id: profile.id}) }}">Public profile ↗</a>
+                    {% endif %}
+                {% else %}
+                    <a class="button button-primary button-lg" href="{{ path('app_teacher_verification') }}">
+                        {{ verificationStatus == 'REJECTED' ? 'Resubmit proof →' : (verificationStatus == 'PENDING' ? 'Verification pending →' : 'Verify to create courses →') }}
+                    </a>
+                    <button
+                        type="button"
+                        class="button button-outline button-disabled"
+                        disabled
+                        aria-disabled="true"
+                        title="Only verified teachers can create courses"
+                    >
+                        ＋ Create course
+                    </button>
+                {% endif %}
+            </div>
+        </section>
+
+        {# 2. Stat Cards with Icons & Mini CSS/SVG Trend Indicators #}
+        <div class="metric-grid studio-stat-grid">
+            <article class="metric-card studio-stat-card">
+                <div class="studio-stat-top">
+                    <span class="studio-stat-icon" aria-hidden="true">▤</span>
+                    <svg class="studio-sparkline" viewBox="0 0 64 24" aria-hidden="true">
+                        <polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="2,19 16,15 28,17 42,9 62,5" />
+                    </svg>
+                </div>
+                <small>Courses by status</small>
+                <strong>{{ courseCount }}</strong>
+                <div class="teacher-status-breakdown">
+                    <span>Published: <b>{{ publishedCount }}</b></span>
+                    <span>Pending: <b>{{ statusCounts.PENDING_REVIEW|default(0) }}</b></span>
+                    <span>Draft: <b>{{ statusCounts.DRAFT|default(0) }}</b></span>
+                    {% if statusCounts.CHANGES_REQUESTED|default(0) > 0 %}
+                        <span>Changes req.: <b>{{ statusCounts.CHANGES_REQUESTED }}</b></span>
+                    {% endif %}
+                    {% if statusCounts.APPROVED|default(0) > 0 %}
+                        <span>Approved: <b>{{ statusCounts.APPROVED }}</b></span>
+                    {% endif %}
+                    {% if statusCounts.UNPUBLISHED|default(0) > 0 %}
+                        <span>Unpublished: <b>{{ statusCounts.UNPUBLISHED }}</b></span>
+                    {% endif %}
+                    {% if statusCounts.SUSPENDED|default(0) > 0 %}
+                        <span>Suspended: <b>{{ statusCounts.SUSPENDED }}</b></span>
+                    {% endif %}
+                </div>
+                <div class="progress-track studio-stat-track" title="{{ publishRatio }}% published">
+                    <span style="width: {{ publishRatio }}%"></span>
+                </div>
+            </article>
+
+            <article class="metric-card studio-stat-card">
+                <div class="studio-stat-top">
+                    <span class="studio-stat-icon" aria-hidden="true">♧</span>
+                    <svg class="studio-sparkline studio-sparkline-muted" viewBox="0 0 64 24" aria-hidden="true">
+                        <line x1="2" y1="18" x2="62" y2="18" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" />
+                    </svg>
+                </div>
+                <small>Students enrolled</small>
+                <strong>{{ summary.studentsCount is not null ? summary.studentsCount : 0 }}</strong>
+                {% if summary.studentsCount is null %}
+                    <em><span class="teacher-no-data-pill">No data yet</span> Enrollment tracking pending</em>
+                {% else %}
+                    <em>Active learners across your courses</em>
+                {% endif %}
+                <div class="progress-track studio-stat-track"><span style="width: {{ summary.studentsCount ? 65 : 8 }}%"></span></div>
+            </article>
+
+            <article class="metric-card studio-stat-card">
+                <div class="studio-stat-top">
+                    <span class="studio-stat-icon" aria-hidden="true">▣</span>
+                    <svg class="studio-sparkline studio-sparkline-muted" viewBox="0 0 64 24" aria-hidden="true">
+                        <rect x="6" y="14" width="8" height="8" rx="2" fill="currentColor" opacity="0.35" />
+                        <rect x="19" y="11" width="8" height="11" rx="2" fill="currentColor" opacity="0.35" />
+                        <rect x="32" y="13" width="8" height="9" rx="2" fill="currentColor" opacity="0.35" />
+                        <rect x="45" y="9" width="8" height="13" rx="2" fill="currentColor" opacity="0.35" />
+                    </svg>
+                </div>
+                <small>Revenue this month</small>
+                {% if summary.monthlyRevenueMinor is not null %}
+                    <strong>{{ (summary.monthlyRevenueMinor / 1000)|number_format(3) }} TND</strong>
+                    <em>Net earnings this month</em>
+                {% else %}
+                    <strong>0.000 TND</strong>
+                    <em><span class="teacher-no-data-pill">No data yet</span> Orders tracking pending</em>
+                {% endif %}
+                <div class="progress-track studio-stat-track"><span style="width: {{ summary.monthlyRevenueMinor ? 55 : 8 }}%"></span></div>
+            </article>
+
+            <article class="metric-card studio-stat-card">
+                <div class="studio-stat-top">
+                    <span class="studio-stat-icon" aria-hidden="true">★</span>
+                    <svg class="studio-sparkline" viewBox="0 0 64 24" aria-hidden="true">
+                        <polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="2,14 18,14 34,10 48,10 62,8" />
+                    </svg>
+                </div>
+                <small>Average rating</small>
+                {% if summary.averageRating is not null %}
+                    <strong>{{ summary.averageRating|number_format(1) }} / 5</strong>
+                    <em>Across {{ summary.reviewsCount }} reviews</em>
+                {% else %}
+                    <strong>No data yet</strong>
+                    <em><span class="teacher-no-data-pill">0 reviews</span> Reviews pending</em>
+                {% endif %}
+                <div class="progress-track studio-stat-track"><span style="width: {{ summary.averageRating ? ((summary.averageRating / 5) * 100)|round : 8 }}%"></span></div>
+            </article>
+        </div>
+
+        {# 3. Two-Column Studio Workspace (Main + Side) #}
+        <div class="studio-grid">
+            <div class="studio-main-col">
+                {# Needs Attention (if items exist, or compact green status strip) #}
+                <section class="panel-card" aria-labelledby="needs-attention-heading">
+                    <div class="teacher-panel-head">
+                        <div>
+                            <h2 id="needs-attention-heading">Needs attention</h2>
+                            <p class="muted tiny">Courses with requested moderation changes or drafts without lessons.</p>
+                        </div>
+                        {% if needsAttention is not empty %}
+                            <span class="status-badge status-badge-attention">{{ needsAttention|length }} {{ needsAttention|length == 1 ? 'item' : 'items' }}</span>
+                        {% else %}
+                            <span class="status-badge status-badge-success">All clear</span>
+                        {% endif %}
+                    </div>
+
+                    {% if needsAttention is not empty %}
+                        <ul class="teacher-attention-list">
+                            {% for item in needsAttention %}
+                                {% set attentionCourse = item.course %}
+                                <li class="teacher-attention-item teacher-attention-{{ item.issueType }}">
+                                    <div class="teacher-attention-info">
+                                        <div class="teacher-attention-title-row">
+                                            <strong>{{ attentionCourse.title }}</strong>
+                                            {% include 'components/_status_badge.html.twig' with {status: attentionCourse.status.value} only %}
+                                        </div>
+                                        <p class="{{ item.isPlaceholderReason ? 'muted' : '' }}">
+                                            {% if item.isPlaceholderReason %}
+                                                <em>{{ item.message }}</em>
+                                            {% else %}
+                                                {{ item.message }}
+                                            {% endif %}
+                                        </p>
+                                    </div>
+                                    <a class="button button-sm button-outline" href="{{ path('app_teacher_course_curriculum', {id: attentionCourse.id}) }}">
+                                        {{ item.actionLabel }}
+                                    </a>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <div class="teacher-attention-clear">
+                            <span>✓</span>
+                            <div>
+                                <strong>Everything looks on track</strong>
+                                <p class="muted tiny">
+                                    {% if courseCount == 0 %}
+                                        When you start a draft course, missing lessons or moderation requests will surface here automatically.
+                                    {% else %}
+                                        None of your courses have requested changes or empty drafts right now.
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    {% endif %}
+                </section>
+
+                {# Course Cards Grid / Empty State #}
+                <section class="panel-card" aria-labelledby="dashboard-courses-heading">
+                    <div class="teacher-panel-head">
+                        <div>
+                            <h2 id="dashboard-courses-heading">My courses</h2>
+                            <p class="muted tiny">Your active studio courses with thumbnails, status, and one-click actions.</p>
+                        </div>
+                        <div class="studio-panel-tools">
+                            <a href="{{ path('app_teacher_section', {section: 'courses'}) }}" class="text-link">Manage table view →</a>
+                        </div>
+                    </div>
+
+                    {% if courseRows is not empty %}
+                        <div class="studio-course-grid">
+                            {% for row in courseRows %}
+                                {% set course = row.course %}
+                                {% set statusValue = course.status.value %}
+                                <article class="studio-course-card">
+                                    <div class="studio-course-thumb studio-thumb-gradient-{{ row.gradientVariant }}">
+                                        <img
+                                            src="{{ asset('images/maak/' ~ row.coverImage) }}"
+                                            alt="{{ course.title }}"
+                                            loading="lazy"
+                                            onerror="this.style.display='none'"
+                                        >
+                                        <div class="studio-course-thumb-overlay">
+                                            {% include 'components/_status_badge.html.twig' with {status: statusValue} only %}
+                                            <span class="studio-lang-pill">{{ course.language }}</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="studio-course-body">
+                                        <h3>
+                                            <a href="{{ path('app_teacher_course_curriculum', {id: course.id}) }}">{{ course.title }}</a>
+                                        </h3>
+                                        <p class="studio-course-desc">{{ course.shortDescription }}</p>
+
+                                        <div class="studio-course-metrics">
+                                            <span>▤ {{ row.sectionCount }} {{ row.sectionCount == 1 ? 'section' : 'sections' }}</span>
+                                            <span>▷ {{ row.lessonCount }} {{ row.lessonCount == 1 ? 'lesson' : 'lessons' }}</span>
+                                            <span>◷ {{ row.durationFormatted }}</span>
+                                        </div>
+
+                                        {% if statusValue == 'PENDING_REVIEW' and course.submittedAt %}
+                                            <p class="studio-course-note">Submitted {{ course.submittedAt|date('M j, Y') }} — pending moderation.</p>
+                                        {% elseif statusValue == 'CHANGES_REQUESTED' %}
+                                            <p class="studio-course-note studio-course-note-warn">
+                                                {{ row.changesRequestedReason ? row.changesRequestedReason : '[Placeholder: moderation feedback will show here.]' }}
+                                            </p>
+                                        {% endif %}
+
+                                        <div class="studio-course-footer">
+                                            <strong class="studio-course-price">{{ row.priceFormatted }}</strong>
+                                            <div class="studio-course-actions">
+                                                <a class="button button-sm button-outline" href="{{ path('app_teacher_course_edit', {id: course.id}) }}">Edit</a>
+                                                <a class="button button-sm button-outline" href="{{ path('app_teacher_course_curriculum', {id: course.id}) }}">Curriculum</a>
+
+                                                {% if statusValue in ['DRAFT', 'CHANGES_REQUESTED'] %}
+                                                    <form method="post" action="{{ path('app_teacher_course_submit', {id: course.id}) }}">
+                                                        <input type="hidden" name="_token" value="{{ csrf_token('course_submit_' ~ course.id) }}">
+                                                        <input type="hidden" name="_redirect" value="dashboard">
+                                                        <button type="submit" class="button button-sm button-primary">Submit</button>
+                                                    </form>
+                                                {% endif %}
+
+                                                <form method="post" action="{{ path('app_teacher_course_archive', {id: course.id}) }}">
+                                                    <input type="hidden" name="_token" value="{{ csrf_token('course_archive_' ~ course.id) }}">
+                                                    <input type="hidden" name="_redirect" value="dashboard">
+                                                    <button
+                                                        type="submit"
+                                                        class="button button-sm button-danger-outline"
+                                                        {% if statusValue == 'ARCHIVED' %}disabled aria-disabled="true"{% endif %}
+                                                    >
+                                                        Archive
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </article>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state compact teacher-empty-courses">
+                            <span>▤</span>
+                            <h2>No courses yet</h2>
+                            {% if is_granted('COURSE_CREATE') %}
+                                <p>Build your first course with video or document lessons and publish it to Tunisian families.</p>
+                                <a class="button button-primary" href="{{ path('app_teacher_course_new') }}">＋ Create your first course</a>
+                            {% else %}
+                                <p>Verify your university status first — then you can create and publish your first course.</p>
+                                <div class="teacher-empty-actions">
+                                    <button
+                                        type="button"
+                                        class="button button-primary button-disabled"
+                                        disabled
+                                        aria-disabled="true"
+                                        title="Verify your teacher account first"
+                                    >
+                                        ＋ Create your first course
+                                    </button>
+                                    <a class="button button-outline" href="{{ path('app_teacher_verification') }}">Go to verification →</a>
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </section>
+
+                {# Inline SVG Sales & Student Activity Chart (with Empty State) #}
+                <section class="panel-card" aria-labelledby="studio-chart-heading">
+                    <div class="teacher-panel-head">
+                        <div>
+                            <h2 id="studio-chart-heading">Students &amp; sales overview</h2>
+                            <p class="muted tiny">Monthly enrollments and net revenue over the last 6 months.</p>
+                        </div>
+                        <a href="{{ path('app_teacher_section', {section: 'sales'}) }}" class="text-link">Sales details →</a>
+                    </div>
+
+                    <div class="studio-chart-shell">
+                        <svg class="studio-svg-chart" viewBox="0 0 600 180" role="img" aria-label="6-month sales and student enrollment chart placeholder">
+                            <defs>
+                                <linearGradient id="studioBarFill" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#0f766e" stop-opacity="0.28" />
+                                    <stop offset="100%" stop-color="#0f766e" stop-opacity="0.06" />
+                                </linearGradient>
+                            </defs>
+                            {# Gridlines #}
+                            <line x1="40" y1="24" x2="584" y2="24" stroke="#e4e8f2" stroke-width="1" />
+                            <line x1="40" y1="62" x2="584" y2="62" stroke="#e4e8f2" stroke-width="1" />
+                            <line x1="40" y1="100" x2="584" y2="100" stroke="#e4e8f2" stroke-width="1" />
+                            <line x1="40" y1="138" x2="584" y2="138" stroke="#cfd7ea" stroke-width="1.2" />
+
+                            {# Y-axis labels #}
+                            <text x="8" y="28" fill="#64748b" font-size="10" font-weight="700">30</text>
+                            <text x="8" y="66" fill="#64748b" font-size="10" font-weight="700">20</text>
+                            <text x="8" y="104" fill="#64748b" font-size="10" font-weight="700">10</text>
+                            <text x="14" y="142" fill="#64748b" font-size="10" font-weight="700">0</text>
+
+                            {# Empty baseline bars (awaiting Purchase/Enrollment entities) #}
+                            {% set months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}
+                            {% for month in months %}
+                                {% set barX = 68 + (loop.index0 * 88) %}
+                                <rect x="{{ barX }}" y="128" width="44" height="10" rx="4" fill="url(#studioBarFill)" />
+                                <text x="{{ barX + 22 }}" y="160" text-anchor="middle" fill="#64748b" font-size="11" font-weight="700">{{ month }}</text>
+                            {% endfor %}
+                        </svg>
+
+                        <div class="studio-chart-empty-note">
+                            <span class="teacher-no-data-pill">No sales or enrollments yet</span>
+                            <p>Monthly bars populate automatically once parent purchases and learner enrollments are recorded.</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <aside class="studio-side-col" aria-label="Studio sidebar widgets">
+                {# Side 1: Verification Status Card #}
+                <section class="panel-card studio-side-card teacher-verification-side teacher-verification-{{ verificationStatus|lower }}" aria-labelledby="teacher-verification-title">
+                    <div class="teacher-verification-head">
+                        {% include 'components/_status_badge.html.twig' with {status: verificationStatus} only %}
+                        <span class="eyebrow">Verification</span>
+                    </div>
+
+                    {% if verificationStatus == 'VERIFIED' %}
+                        <h2 id="teacher-verification-title">Verified creator</h2>
+                        <p class="muted tiny">
+                            Approved{% if profile and profile.verifiedAt %} on {{ profile.verifiedAt|date('M j, Y') }}{% endif %}. You can create courses and submit them for publication.
+                        </p>
+                    {% elseif verificationStatus == 'PENDING' %}
+                        <h2 id="teacher-verification-title">Waiting for review</h2>
+                        <p class="muted tiny">
+                            Your proof is in the admin moderation queue. Course creation unlocks once approved.
+                        </p>
+                    {% elseif verificationStatus == 'REJECTED' %}
+                        <h2 id="teacher-verification-title">Action needed</h2>
+                        <p class="muted tiny">Your previous proof was rejected. Upload a clearer document below.</p>
+                        <div class="rejection-reason-box" role="alert">
+                            <strong>Rejection reason</strong>
+                            <p>{{ profile and profile.rejectionReason ? profile.rejectionReason : 'No reason recorded.' }}</p>
+                        </div>
+                    {% else %}
+                        <h2 id="teacher-verification-title">Upload student proof</h2>
+                        <p class="muted tiny">
+                            Upload a valid student ID or enrollment certificate (PDF, JPG, PNG) to unlock course creation.
+                        </p>
+                    {% endif %}
+
+                    <div class="studio-side-cta">
+                        {% if verificationStatus == 'VERIFIED' %}
+                            <a class="button button-sm button-outline button-full" href="{{ path('app_teacher_verification') }}">View verification details</a>
+                        {% elseif verificationStatus == 'PENDING' %}
+                            <a class="button button-sm button-outline button-full" href="{{ path('app_teacher_verification') }}">View submitted proof →</a>
+                        {% elseif verificationStatus == 'REJECTED' %}
+                            <a class="button button-sm button-primary button-full" href="{{ path('app_teacher_verification') }}">Resubmit proof →</a>
+                        {% else %}
+                            <a class="button button-sm button-primary button-full" href="{{ path('app_teacher_verification') }}">Upload proof →</a>
+                        {% endif %}
+                    </div>
+                </section>
+
+                {# Side 2: Next Steps Checklist #}
+                <section class="panel-card studio-side-card" aria-labelledby="studio-checklist-heading">
+                    <div class="studio-side-head">
+                        <h2 id="studio-checklist-heading">Next steps</h2>
+                        <span class="studio-progress-pill">{{ summary.completedSteps }}/{{ summary.totalSteps }}</span>
+                    </div>
+                    <div class="progress-track studio-checklist-track" aria-label="Studio readiness {{ summary.completionPercent }}%">
+                        <span style="width: {{ summary.completionPercent }}%"></span>
+                    </div>
+
+                    <ul class="studio-checklist">
+                        {% for step in summary.checklist %}
+                            <li class="{{ step.done ? 'is-done' : '' }}">
+                                <span class="studio-check-dot" aria-hidden="true">{{ step.done ? '✓' : '○' }}</span>
+                                <span class="studio-check-label">{{ step.title }}</span>
+                                {% if not step.done and step.route %}
+                                    <a href="{{ path(step.route, step.routeParams) }}" class="studio-check-link">{{ step.cta }} →</a>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </section>
+
+                {# Side 3: Quick Actions #}
+                <section class="panel-card studio-side-card" aria-labelledby="studio-quick-actions-heading">
+                    <div class="studio-side-head">
+                        <h2 id="studio-quick-actions-heading">Quick actions</h2>
+                    </div>
+                    <div class="studio-quick-links">
+                        {% if is_granted('COURSE_CREATE') %}
+                            <a href="{{ path('app_teacher_course_new') }}">
+                                <span>＋</span>
+                                <div>
+                                    <strong>New course</strong>
+                                    <small>Start a new course draft</small>
+                                </div>
+                            </a>
+                        {% endif %}
+                        <a href="{{ path('app_teacher_section', {section: 'courses'}) }}">
+                            <span>▤</span>
+                            <div>
+                                <strong>All courses</strong>
+                                <small>Manage drafts &amp; curricula</small>
+                            </div>
+                        </a>
+                        <a href="{{ path('app_teacher_profile') }}">
+                            <span>◎</span>
+                            <div>
+                                <strong>Edit profile</strong>
+                                <small>Photo, university &amp; bio</small>
+                            </div>
+                        </a>
+                        {% if profile and profile.id and isVerified %}
+                            <a href="{{ path('app_teacher_public', {id: profile.id}) }}">
+                                <span>↗</span>
+                                <div>
+                                    <strong>Public teacher page</strong>
+                                    <small>Preview how families see you</small>
+                                </div>
+                            </a>
+                        {% endif %}
+                    </div>
+                </section>
+
+                {# Side 4: Recent Activity Feed #}
+                <section class="panel-card studio-side-card" aria-labelledby="studio-activity-heading">
+                    <div class="studio-side-head">
+                        <h2 id="studio-activity-heading">Recent activity</h2>
+                    </div>
+
+                    {% if summary.activityFeed is not empty %}
+                        <ul class="studio-activity-list">
+                            {% for event in summary.activityFeed %}
+                                <li class="studio-activity-item studio-activity-{{ event.tone }}">
+                                    <span class="studio-activity-dot" aria-hidden="true"></span>
+                                    <div>
+                                        <strong>
+                                            {% if event.courseId %}
+                                                <a href="{{ path('app_teacher_course_curriculum', {id: event.courseId}) }}">{{ event.label }}</a>
+                                            {% else %}
+                                                {{ event.label }}
+                                            {% endif %}
+                                        </strong>
+                                        <small>{{ event.detail }} · {{ event.date|date('M j, Y') }}</small>
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="muted tiny studio-activity-empty">
+                            No activity recorded yet. Your course creations, submissions, and verification milestones will appear here.
+                        </p>
+                    {% endif %}
+                </section>
+
+                {# Side 5: Creator Tips #}
+                <section class="panel-card studio-side-card studio-tips-card" aria-labelledby="studio-tips-heading">
+                    <div class="studio-side-head">
+                        <h2 id="studio-tips-heading">Creator studio tips</h2>
+                    </div>
+                    <ul class="studio-tips-list">
+                        <li><strong>Mark 1–2 free previews:</strong> Families buy twice as often when they can sample your teaching style first.</li>
+                        <li><strong>Keep videos focused:</strong> 6–12 minute lessons with a matching PDF practice sheet boost completion.</li>
+                        <li><strong>Add clear objectives:</strong> Concrete exam goals help parents pick the right course quickly.</li>
+                    </ul>
+                </section>
+            </aside>
+        </div>
+
+    {% elseif section == 'profile' %}
+        <nav class="teacher-breadcrumbs" aria-label="Breadcrumb">
+            <a href="{{ path('app_teacher_dashboard') }}">Dashboard</a>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">Profile</span>
+        </nav>
+
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow">Teacher account</p>
+                <h1>My Profile</h1>
+                <p>Update your academic background, contact details, and public bio.</p>
+            </div>
+            <div class="child-progress-header-actions">
+                {% include 'components/_status_badge.html.twig' with {status: verificationStatus} only %}
+                <a class="button button-outline" href="{{ path('app_teacher_verification') }}">Verification status →</a>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <div class="profile-account-banner">
+                {% include 'components/_teacher_avatar.html.twig' with {
+                    name: displayName,
+                    initials: initial,
+                    photoUrl: teacherPhotoUrl|default(null),
+                    tone: teacherAvatarTone|default(null),
+                    seed: profile ? profile.id : displayName,
+                    size: 'md',
+                } only %}
+                <div>
+                    <strong>{{ displayName }}</strong>
+                    <small>{{ app.user.userIdentifier }}</small>
+                </div>
+                <span class="teacher-banner-badge">
+                    {% include 'components/_status_badge.html.twig' with {status: verificationStatus} only %}
+                </span>
+            </div>
+
+            {{ form_start(profileForm, {attr: {class: 'auth-form teacher-form-sections', novalidate: 'novalidate'}}) }}
+                {{ form_errors(profileForm) }}
+
+                <section class="teacher-form-section">
+                    <div class="teacher-form-section-head">
+                        <h2>1. Profile photo (optional)</h2>
+                        <p>Add a friendly headshot so families recognize you on your courses and public profile, or keep your coloured initials avatar.</p>
+                    </div>
+
+                    <div class="teacher-photo-editor">
+                        <div class="teacher-photo-preview-box">
+                            {% include 'components/_teacher_avatar.html.twig' with {
+                                name: displayName,
+                                initials: initial,
+                                photoUrl: teacherPhotoUrl|default(null),
+                                tone: teacherAvatarTone|default(null),
+                                seed: profile ? profile.id : displayName,
+                                size: 'lg',
+                            } only %}
+                            <div>
+                                <strong>{{ teacherPhotoUrl ? 'Custom profile photo active' : 'Using initials avatar' }}</strong>
+                                <p class="form-help">
+                                    {{ teacherPhotoUrl
+                                        ? 'Your photo appears on the teacher studio, your public profile, and your course cards.'
+                                        : 'No photo uploaded yet — a consistent coloured initials badge is shown everywhere automatically.' }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="form-grid">
+                            <div class="form-field full-field {{ profileForm.photo.vars.errors|length > 0 ? 'has-error' : '' }}">
+                                {{ form_label(profileForm.photo) }}
+                                {{ form_widget(profileForm.photo) }}
+                                <p class="form-help">Optional. Accepted formats: JPG, PNG, or WebP (maximum 2 MB).</p>
+                                {{ form_errors(profileForm.photo) }}
+                            </div>
+
+                            {% if teacherPhotoUrl %}
+                                <div class="form-field full-field">
+                                    <label class="form-check teacher-remove-photo-check">
+                                        {{ form_widget(profileForm.removePhoto) }}
+                                        <span>{{ profileForm.removePhoto.vars.label }}</span>
+                                    </label>
+                                    <p class="form-help">Check this box and save to delete your photo and switch back to your initials avatar.</p>
+                                    {{ form_errors(profileForm.removePhoto) }}
+                                </div>
+                            {% else %}
+                                {% do profileForm.removePhoto.setRendered() %}
+                            {% endif %}
+                        </div>
+                    </div>
+                </section>
+
+                <section class="teacher-form-section">
+                    <div class="teacher-form-section-head">
+                        <h2>2. Academic background</h2>
+                        <p>Keep your university details aligned with your verification document.</p>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-field {{ profileForm.university.vars.errors|length > 0 ? 'has-error' : '' }}">
+                            {{ form_label(profileForm.university) }}
+                            {{ form_widget(profileForm.university) }}
+                            <p class="form-help">Official name of your university or engineering school.</p>
+                            {{ form_errors(profileForm.university) }}
+                        </div>
+
+                        <div class="form-field {{ profileForm.fieldOfStudy.vars.errors|length > 0 ? 'has-error' : '' }}">
+                            {{ form_label(profileForm.fieldOfStudy) }}
+                            {{ form_widget(profileForm.fieldOfStudy) }}
+                            <p class="form-help">Your primary major or teaching discipline.</p>
+                            {{ form_errors(profileForm.fieldOfStudy) }}
+                        </div>
+
+                        <div class="form-field {{ profileForm.studyYear.vars.errors|length > 0 ? 'has-error' : '' }}">
+                            {{ form_label(profileForm.studyYear) }}
+                            {{ form_widget(profileForm.studyYear) }}
+                            <p class="form-help">Optional current year of study (1 to 7).</p>
+                            {{ form_errors(profileForm.studyYear) }}
+                        </div>
+
+                        <div class="form-field {{ profileForm.academicDegree.vars.errors|length > 0 ? 'has-error' : '' }}">
+                            {{ form_label(profileForm.academicDegree) }}
+                            {{ form_widget(profileForm.academicDegree) }}
+                            <p class="form-help">Degree you are currently pursuing or have completed.</p>
+                            {{ form_errors(profileForm.academicDegree) }}
+                        </div>
+                    </div>
+                </section>
+
+                <section class="teacher-form-section">
+                    <div class="teacher-form-section-head">
+                        <h2>3. Contact &amp; public bio</h2>
+                        <p>Share a short teaching introduction visible to families browsing MAAK.</p>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-field {{ profileForm.phone.vars.errors|length > 0 ? 'has-error' : '' }}">
+                            {{ form_label(profileForm.phone) }}
+                            {{ form_widget(profileForm.phone) }}
+                            <p class="form-help">Private contact number for account verification and support.</p>
+                            {{ form_errors(profileForm.phone) }}
+                        </div>
+
+                        <div class="form-field full-field {{ profileForm.bio.vars.errors|length > 0 ? 'has-error' : '' }}">
+                            {{ form_label(profileForm.bio) }}
+                            {{ form_widget(profileForm.bio) }}
+                            <p class="form-help">Short introduction shown on your public teacher page (maximum 255 characters).</p>
+                            {{ form_errors(profileForm.bio) }}
+                        </div>
+                    </div>
+                </section>
+
+                <div class="teacher-form-actions">
+                    <a class="button button-outline" href="{{ path('app_teacher_dashboard') }}">Back to dashboard</a>
+                    <button class="button button-primary" type="submit">Save profile changes →</button>
+                </div>
+            {{ form_end(profileForm) }}
+        </div>
+
+    {% elseif section == 'verification' %}
+        <nav class="teacher-breadcrumbs" aria-label="Breadcrumb">
+            <a href="{{ path('app_teacher_dashboard') }}">Dashboard</a>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">Verification</span>
+        </nav>
+
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow">Academic verification</p>
+                <h1>Teacher Verification</h1>
+                <p>Verify your university student status to unlock course creation and earn the Verified badge.</p>
+            </div>
+            {% include 'components/_status_badge.html.twig' with {status: verificationStatus} only %}
+        </div>
+
+        <section class="panel-card teacher-verification-card teacher-verification-{{ verificationStatus|lower }}" aria-labelledby="verification-banner-heading">
+            <div class="teacher-verification-main">
+                <div class="teacher-verification-head">
+                    {% include 'components/_status_badge.html.twig' with {status: verificationStatus} only %}
+                    <span class="eyebrow">Current status</span>
+                </div>
+
+                <h2 id="verification-banner-heading">
+                    {% if verificationStatus == 'VERIFIED' %}
+                        Your teacher account is verified
+                    {% elseif verificationStatus == 'PENDING' %}
+                        Your verification is under review
+                    {% elseif verificationStatus == 'REJECTED' %}
+                        Verification needs a new document
+                    {% else %}
+                        Submit your university proof
+                    {% endif %}
+                </h2>
+                <p>
+                    {% if verificationStatus == 'VERIFIED' %}
+                        Your university credentials were approved{% if profile and profile.verifiedAt %} on {{ profile.verifiedAt|date('M j, Y') }}{% endif %}. Families can see your Verified badge across MAAK and you can publish courses.
+                    {% elseif verificationStatus == 'PENDING' %}
+                        Our moderation team is checking your uploaded document. Verification usually takes 24–48 hours.
+                    {% elseif verificationStatus == 'REJECTED' %}
+                        Your previous submission could not be approved. Review the rejection reason below and upload a clearer document.
+                    {% else %}
+                        Upload a valid student ID card or current university enrollment certificate (PDF, JPG, or PNG, max 5 MB) to request verification.
+                    {% endif %}
+                </p>
+
+                {% if verificationStatus == 'REJECTED' and profile and profile.rejectionReason %}
+                    <div class="rejection-reason-box" role="alert">
+                        <strong>Rejection reason</strong>
+                        <p>{{ profile.rejectionReason }}</p>
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if verificationStatus == 'VERIFIED' %}
+                <div class="teacher-verification-cta">
+                    <a class="button button-primary" href="{{ path('app_teacher_course_new') }}">＋ Create course</a>
+                </div>
+            {% endif %}
+        </section>
+
+        <div class="panel-card">
+            <div class="teacher-panel-head">
+                <div>
+                    <h2>Document submission</h2>
+                    <p class="muted tiny">Files are stored privately outside the web root with randomized keys.</p>
+                </div>
+            </div>
+
+            {% if profile and profile.verificationProofKey %}
+                <div class="proof-meta-box">
+                    <span>▤</span>
+                    <div>
+                        <strong>Latest submitted document</strong>
+                        <small>{{ profile.verificationProofKey }}</small>
+                    </div>
+                </div>
+            {% endif %}
+
+            {% if canUpload %}
+                {{ form_start(verificationForm, {attr: {class: 'auth-form teacher-form-sections', novalidate: 'novalidate'}}) }}
+                    {{ form_errors(verificationForm) }}
+
+                    <section class="teacher-form-section">
+                        <div class="teacher-form-section-head">
+                            <h2>Upload proof of enrollment</h2>
+                            <p>Make sure your full name, university name, and current academic year are clearly readable.</p>
+                        </div>
+
+                        <div class="form-field {{ verificationForm.proof.vars.errors|length > 0 ? 'has-error' : '' }}">
+                            {{ form_label(verificationForm.proof) }}
+                            {{ form_widget(verificationForm.proof) }}
+                            <p class="form-help">Accepted formats: PDF, JPG, or PNG (maximum 5 MB).</p>
+                            {{ form_errors(verificationForm.proof) }}
+                        </div>
+                    </section>
+
+                    <div class="teacher-form-actions">
+                        <a class="button button-outline" href="{{ path('app_teacher_dashboard') }}">Back to dashboard</a>
+                        <button class="button button-primary" type="submit">
+                            {{ verificationStatus == 'REJECTED' ? 'Resubmit proof →' : 'Upload proof for review →' }}
+                        </button>
+                    </div>
+                {{ form_end(verificationForm) }}
+            {% else %}
+                <div class="teacher-attention-clear">
+                    <span>{{ verificationStatus == 'VERIFIED' ? '✓' : '◷' }}</span>
+                    <div>
+                        <strong>{{ verificationStatus == 'PENDING' ? 'Upload locked while under review' : 'Verification complete' }}</strong>
+                        <p class="muted tiny">
+                            {% if verificationStatus == 'PENDING' %}
+                                Upload is paused while an admin reviews your document. You will be notified once verified.
+                            {% else %}
+                                Your teacher account is already verified — no additional document upload is needed.
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+    {% elseif section == 'courses' %}
+        <nav class="teacher-breadcrumbs" aria-label="Breadcrumb">
+            <a href="{{ path('app_teacher_dashboard') }}">Dashboard</a>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">My Courses</span>
+        </nav>
+
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow">Creator studio</p>
+                <h1>My Courses</h1>
+                <p>Manage drafts, build section curricula, submit courses for review, and archive older editions.</p>
+            </div>
+            {% if is_granted('COURSE_CREATE') %}
+                <a class="button button-primary" href="{{ path('app_teacher_course_new') }}">＋ Create course</a>
+            {% else %}
+                <div class="create-course-locked">
+                    <button
+                        type="button"
+                        class="button button-primary button-disabled"
+                        disabled
+                        aria-disabled="true"
+                        title="Only verified teachers can create courses"
+                    >
+                        ＋ Create course
+                    </button>
+                    <small class="muted">Verified teachers only</small>
+                </div>
+            {% endif %}
+        </div>
+
+        {% if not is_granted('COURSE_CREATE') %}
+            <div class="verification-lock-banner" role="alert">
+                <div>
+                    <strong>Course creation disabled</strong>
+                    <p>
+                        Your teacher verification status is
+                        {% include 'components/_status_badge.html.twig' with {status: verificationStatus} only %}.
+                        {% if verificationStatus == 'PENDING' %}
+                            Your submitted proof is currently under review. You can create courses once it is approved.
+                        {% elseif verificationStatus == 'REJECTED' %}
+                            Your previous proof was rejected. Please resubmit a clearer proof on the Verification page.
+                        {% else %}
+                            Only verified teachers can create courses. Upload your university proof to get verified.
+                        {% endif %}
+                    </p>
+                </div>
+                <a class="button button-primary button-sm" href="{{ path('app_teacher_verification') }}">Go to verification →</a>
+            </div>
+        {% endif %}
+
+        <div class="panel-card">
+            {% if teacherCourses is not empty %}
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Course</th>
+                                <th>Language</th>
+                                <th class="text-right">Price</th>
+                                <th>Status</th>
+                                <th class="text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for course in teacherCourses %}
+                                {% set statusValue = course.status.value %}
+                                {% set divisor = course.currency == 'TND' ? 1000 : 100 %}
+                                {% set decimals = course.currency == 'TND' ? 3 : 2 %}
+                                <tr>
+                                    <td>
+                                        <div class="teacher-course-cell">
+                                            <strong>{{ course.title }}</strong>
+                                            <small>{{ course.shortDescription }}</small>
+                                        </div>
+                                    </td>
+                                    <td>{{ course.language }}</td>
+                                    <td class="text-right">
+                                        {{ (course.priceMinor / divisor)|number_format(decimals) }} {{ course.currency }}
+                                    </td>
+                                    <td>
+                                        <div class="course-status-cell">
+                                            {% include 'components/_status_badge.html.twig' with {status: statusValue} only %}
+                                            {% if statusValue == 'PENDING_REVIEW' and course.submittedAt %}
+                                                <small class="muted">Submitted {{ course.submittedAt|date('M j, Y') }}</small>
+                                            {% elseif statusValue == 'CHANGES_REQUESTED' %}
+                                                {% set feedbackReason = changesRequestedReasons[course.id]|default(null) %}
+                                                {% if feedbackReason %}
+                                                    <small class="course-feedback-note">{{ feedbackReason }}</small>
+                                                {% else %}
+                                                    {# PLACEHOLDER: Replace with CourseModerationEvent.reason once CourseModerationEvent entity is added. #}
+                                                    <small class="course-feedback-note"><em>[Placeholder: moderation reason]</em></small>
+                                                {% endif %}
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td class="text-right">
+                                        <div class="teacher-table-actions">
+                                            <a class="button button-sm button-outline" href="{{ path('app_teacher_course_edit', {id: course.id}) }}">Edit</a>
+                                            <a class="button button-sm button-outline" href="{{ path('app_teacher_course_curriculum', {id: course.id}) }}">Curriculum</a>
+
+                                            <form method="post" action="{{ path('app_teacher_course_submit', {id: course.id}) }}">
+                                                <input type="hidden" name="_token" value="{{ csrf_token('course_submit_' ~ course.id) }}">
+                                                <button
+                                                    type="submit"
+                                                    class="button button-sm button-primary"
+                                                    {% if statusValue not in ['DRAFT', 'CHANGES_REQUESTED'] %}disabled aria-disabled="true"{% endif %}
+                                                >
+                                                    Submit for review
+                                                </button>
+                                            </form>
+
+                                            <form method="post" action="{{ path('app_teacher_course_archive', {id: course.id}) }}">
+                                                <input type="hidden" name="_token" value="{{ csrf_token('course_archive_' ~ course.id) }}">
+                                                <button
+                                                    type="submit"
+                                                    class="button button-sm button-danger-outline"
+                                                    {% if statusValue == 'ARCHIVED' %}disabled aria-disabled="true"{% endif %}
+                                                >
+                                                    Archive
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state compact teacher-empty-courses">
+                    <span>▤</span>
+                    <h2>No courses yet</h2>
+                    {% if is_granted('COURSE_CREATE') %}
+                        <p>Start your first draft, add sections and lessons, and submit it for moderation.</p>
+                        <a class="button button-primary" href="{{ path('app_teacher_course_new') }}">＋ Create your first course</a>
+                    {% else %}
+                        <p>Verify your university status first to unlock creating and publishing courses.</p>
+                        <div class="teacher-empty-actions">
+                            <button
+                                type="button"
+                                class="button button-primary button-disabled"
+                                disabled
+                                aria-disabled="true"
+                                title="Verify your teacher account first"
+                            >
+                                ＋ Create your first course
+                            </button>
+                            <a class="button button-outline" href="{{ path('app_teacher_verification') }}">Verify account →</a>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+
+    {% elseif section == 'sales' %}
+        <nav class="teacher-breadcrumbs" aria-label="Breadcrumb">
+            <a href="{{ path('app_teacher_dashboard') }}">Dashboard</a>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">Sales</span>
+        </nav>
+
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow">Creator studio</p>
+                <h1>Sales &amp; Earnings</h1>
+                <p>Monitor paid course purchases and monthly earnings across your catalogue.</p>
+            </div>
+            <a class="button button-outline" href="{{ path('app_teacher_section', {section: 'courses'}) }}">My courses →</a>
+        </div>
+
+        <div class="metric-grid">
+            <div class="metric-card">
+                <span>▣</span>
+                <small>Total revenue</small>
+                <strong>0.000 TND</strong>
+                <em><span class="teacher-no-data-pill">No data yet</span> Purchases pending</em>
+            </div>
+            <div class="metric-card">
+                <span>◷</span>
+                <small>Revenue this month</small>
+                {% set monthlyRev = teacherStats ? teacherStats.monthlyRevenueMinor : null %}
+                {% if monthlyRev is not null %}
+                    <strong>{{ (monthlyRev / 1000)|number_format(3) }} TND</strong>
+                    <em>Net earnings this month</em>
+                {% else %}
+                    <strong>0.000 TND</strong>
+                    <em><span class="teacher-no-data-pill">No data yet</span> Monthly sales pending</em>
+                {% endif %}
+            </div>
+            <div class="metric-card">
+                <span>✓</span>
+                <small>Paid enrollments</small>
+                <strong>0</strong>
+                <em><span class="teacher-no-data-pill">No data yet</span> Orders pending</em>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <div class="empty-state compact">
+                <span>▣</span>
+                <h2>No sales recorded yet</h2>
+                <p>Completed parent purchases and payout breakdowns will appear here once checkout and order tracking are connected.</p>
+                <a class="button button-outline" href="{{ path('app_teacher_section', {section: 'courses'}) }}">Review your courses →</a>
+            </div>
+        </div>
+
+    {% elseif section == 'students' %}
+        <nav class="teacher-breadcrumbs" aria-label="Breadcrumb">
+            <a href="{{ path('app_teacher_dashboard') }}">Dashboard</a>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">Students</span>
+        </nav>
+
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow">Creator studio</p>
+                <h1>Students</h1>
+                <p>Follow enrolled learners, course completion rates, and lesson progress.</p>
+            </div>
+            <a class="button button-outline" href="{{ path('app_teacher_section', {section: 'courses'}) }}">My courses →</a>
+        </div>
+
+        <div class="metric-grid">
+            <div class="metric-card">
+                <span>♧</span>
+                <small>Enrolled students</small>
+                {% set studentsTotal = teacherStats ? teacherStats.studentsCount : null %}
+                <strong>{{ studentsTotal is not null ? studentsTotal : 0 }}</strong>
+                {% if studentsTotal is null %}
+                    <em><span class="teacher-no-data-pill">No data yet</span> Enrollments pending</em>
+                {% else %}
+                    <em>Active learners enrolled</em>
+                {% endif %}
+            </div>
+            <div class="metric-card">
+                <span>▤</span>
+                <small>Courses with learners</small>
+                <strong>0 / {{ teacherStats ? teacherStats.publishedCourseCount : 0 }}</strong>
+                <em>Published courses</em>
+            </div>
+            <div class="metric-card">
+                <span>★</span>
+                <small>Average completion</small>
+                <strong>No data yet</strong>
+                <em><span class="teacher-no-data-pill">0%</span> Progress tracking pending</em>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <div class="empty-state compact">
+                <span>♧</span>
+                <h2>No enrolled students yet</h2>
+                <p>Student enrollments and lesson completion progress will appear here once Enrollment and LessonProgress are connected.</p>
+                <a class="button button-outline" href="{{ path('app_teacher_section', {section: 'courses'}) }}">Prepare your courses →</a>
+            </div>
+        </div>
+
+    {% else %}
+        <nav class="teacher-breadcrumbs" aria-label="Breadcrumb">
+            <a href="{{ path('app_teacher_dashboard') }}">Dashboard</a>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">{{ sectionTitle }}</span>
+        </nav>
+
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow">Creator studio</p>
+                <h1>{{ sectionTitle }}</h1>
+                <p>Manage your teaching {{ section|replace({'-':' '}) }}.</p>
+            </div>
+            <a class="button button-outline" href="{{ path('app_teacher_dashboard') }}">← Dashboard</a>
+        </div>
+
+        <div class="panel-card">
+            <div class="empty-state compact">
+                <span>{{ section == 'notifications' ? '♢' : '⚙' }}</span>
+                <h2>No {{ section|replace({'-':' '}) }} data yet</h2>
+                <p>This {{ section|replace({'-':' '}) }} workspace will populate once its backend module is connected.</p>
+                <a class="button button-outline" href="{{ path('app_teacher_dashboard') }}">Return to dashboard</a>
+            </div>
+        </div>
+    {% endif %}
 {% endblock %}

@@ -1,0 +1,366 @@
+{% extends 'dashboard/teacher/_layout.html.twig' %}
+
+{% block title %}Curriculum — {{ course.title }} — MAAK{% endblock %}
+
+{% block dashboard_content %}
+    {% include 'components/_flash.html.twig' %}
+
+    {% set statusValue = course.status.value %}
+
+    <nav class="teacher-breadcrumbs" aria-label="Breadcrumb">
+        <a href="{{ path('app_teacher_section', {section: 'courses'}) }}">Courses</a>
+        <span aria-hidden="true">›</span>
+        <a href="{{ path('app_teacher_course_edit', {id: course.id}) }}">{{ course.title }}</a>
+        <span aria-hidden="true">›</span>
+        <span aria-current="page">Curriculum</span>
+    </nav>
+
+    <div class="dashboard-heading">
+        <div>
+            <p class="eyebrow">Curriculum builder</p>
+            <h1>{{ course.title }}</h1>
+            <p>{{ course.language }} · {{ sections|length }} {{ sections|length == 1 ? 'section' : 'sections' }} · Total duration: <strong>{{ totalDurationFormatted }}</strong></p>
+        </div>
+        <div class="child-progress-header-actions">
+            {% include 'components/_status_badge.html.twig' with {status: statusValue} only %}
+            <a class="button button-outline" href="{{ path('app_teacher_course_edit', {id: course.id}) }}">Edit info</a>
+            <a class="button button-outline" href="{{ path('app_teacher_section', {section: 'courses'}) }}">← My courses</a>
+        </div>
+    </div>
+
+    {% if statusValue == 'CHANGES_REQUESTED' %}
+        <div class="curriculum-feedback-box" role="alert">
+            <strong>Admin feedback — Changes requested</strong>
+            {% if changesRequestedReason %}
+                <p>{{ changesRequestedReason }}</p>
+            {% else %}
+                {# PLACEHOLDER: Replace with CourseModerationEvent.reason once the CourseModerationEvent entity is added. #}
+                <p>
+                    <em>[Placeholder: Moderation feedback from the last review event will appear here once CourseModerationEvent is connected.]</em>
+                </p>
+            {% endif %}
+        </div>
+    {% elseif statusValue == 'PENDING_REVIEW' and course.submittedAt %}
+        <div class="curriculum-submitted-banner" role="status">
+            <strong>Submitted for review</strong>
+            <p>Submitted on {{ course.submittedAt|date('M j, Y \\a\\t H:i') }}. Our moderation team will review your course shortly.</p>
+        </div>
+    {% endif %}
+
+    <div class="panel-card">
+        <div class="curriculum-toolbar">
+            <div>
+                <h2>Add a section</h2>
+                <p class="form-help">Group related lessons into sections. Positions stay numbered consecutively as you add, move, or delete sections.</p>
+            </div>
+            <form class="curriculum-add-section-form" method="post" action="{{ path('app_teacher_curriculum_section_add', {id: course.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('curriculum_section_add_' ~ course.id) }}">
+                <input type="text" name="title" placeholder="e.g. Exam preparation &amp; revision" required maxlength="255" aria-label="New section title">
+                <button class="button button-primary" type="submit">＋ Add section</button>
+            </form>
+        </div>
+    </div>
+
+    {% for item in sections %}
+        {% set section = item.section %}
+        {% set lessons = item.lessons %}
+        <section class="panel-card curriculum-section-card" data-controller="toggle">
+            <div class="curriculum-section-head">
+                <div>
+                    <span class="eyebrow">Section {{ section.position }}</span>
+                    <h2>{{ section.title }}</h2>
+                    <small class="muted">{{ lessons|length }} {{ lessons|length == 1 ? 'lesson' : 'lessons' }}</small>
+                </div>
+
+                <div class="curriculum-section-actions">
+                    <button
+                        type="button"
+                        class="button button-sm button-outline"
+                        data-action="click->toggle#toggle"
+                        aria-expanded="false"
+                    >
+                        Rename
+                    </button>
+
+                    <form method="post" action="{{ path('app_teacher_curriculum_section_move', {id: course.id, sectionId: section.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('curriculum_section_move_' ~ section.id) }}">
+                        <input type="hidden" name="direction" value="up">
+                        <button type="submit" class="button button-sm button-outline" {% if loop.first %}disabled{% endif %} title="Move section up">↑</button>
+                    </form>
+
+                    <form method="post" action="{{ path('app_teacher_curriculum_section_move', {id: course.id, sectionId: section.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('curriculum_section_move_' ~ section.id) }}">
+                        <input type="hidden" name="direction" value="down">
+                        <button type="submit" class="button button-sm button-outline" {% if loop.last %}disabled{% endif %} title="Move section down">↓</button>
+                    </form>
+
+                    <form method="post" action="{{ path('app_teacher_curriculum_section_delete', {id: course.id, sectionId: section.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('curriculum_section_delete_' ~ section.id) }}">
+                        <button type="submit" class="button button-sm button-danger-outline">Delete</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="curriculum-inline-form" data-toggle-target="panel" hidden>
+                <form class="curriculum-add-section-form" method="post" action="{{ path('app_teacher_curriculum_section_rename', {id: course.id, sectionId: section.id}) }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('curriculum_section_rename_' ~ section.id) }}">
+                    <input type="text" name="title" value="{{ section.title }}" required maxlength="255">
+                    <button type="submit" class="button button-sm button-primary">Save title</button>
+                </form>
+            </div>
+
+            {% if lessons is not empty %}
+                <div class="curriculum-lesson-list">
+                    {% for lesson in lessons %}
+                        {% set minutes = (lesson.durationSeconds // 60) %}
+                        {% set seconds = (lesson.durationSeconds % 60) %}
+                        {% set formattedLessonDuration = '%02d:%02d'|format(minutes, seconds) %}
+                        <article class="curriculum-lesson-card" data-controller="toggle">
+                            <div class="curriculum-lesson-main">
+                                <span class="lesson-kind-pill">{{ lesson.kind.value }}</span>
+                                <div class="curriculum-lesson-meta">
+                                    <div class="curriculum-lesson-title-row">
+                                        <strong>{{ lesson.position }}. {{ lesson.title }}</strong>
+                                        {% if lesson.isFreePreview %}
+                                            <span class="preview-badge">Free preview</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if lesson.description %}
+                                        <p>{{ lesson.description }}</p>
+                                    {% endif %}
+                                    <small>{{ formattedLessonDuration }} ({{ lesson.durationSeconds }}s)</small>
+                                </div>
+
+                                <div class="curriculum-section-actions">
+                                    <form method="post" action="{{ path('app_teacher_curriculum_lesson_toggle_preview', {id: course.id, sectionId: section.id, lessonId: lesson.id}) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('curriculum_lesson_preview_' ~ lesson.id) }}">
+                                        <button
+                                            type="submit"
+                                            class="button button-sm {{ lesson.isFreePreview ? 'button-primary' : 'button-outline' }}"
+                                            title="Toggle free preview"
+                                        >
+                                            {{ lesson.isFreePreview ? 'Free preview ✓' : 'Set preview' }}
+                                        </button>
+                                    </form>
+
+                                    <button
+                                        type="button"
+                                        class="button button-sm button-outline"
+                                        data-action="click->toggle#toggle"
+                                        aria-expanded="false"
+                                    >
+                                        Edit
+                                    </button>
+
+                                    <form method="post" action="{{ path('app_teacher_curriculum_lesson_move', {id: course.id, sectionId: section.id, lessonId: lesson.id}) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('curriculum_lesson_move_' ~ lesson.id) }}">
+                                        <input type="hidden" name="direction" value="up">
+                                        <button type="submit" class="button button-sm button-outline" {% if loop.first %}disabled{% endif %} title="Move lesson up">↑</button>
+                                    </form>
+
+                                    <form method="post" action="{{ path('app_teacher_curriculum_lesson_move', {id: course.id, sectionId: section.id, lessonId: lesson.id}) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('curriculum_lesson_move_' ~ lesson.id) }}">
+                                        <input type="hidden" name="direction" value="down">
+                                        <button type="submit" class="button button-sm button-outline" {% if loop.last %}disabled{% endif %} title="Move lesson down">↓</button>
+                                    </form>
+
+                                    <form method="post" action="{{ path('app_teacher_curriculum_lesson_delete', {id: course.id, sectionId: section.id, lessonId: lesson.id}) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('curriculum_lesson_delete_' ~ lesson.id) }}">
+                                        <button type="submit" class="button button-sm button-danger-outline">Delete</button>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <div class="curriculum-inline-form" data-toggle-target="panel" hidden>
+                                <form
+                                    class="auth-form form-grid"
+                                    method="post"
+                                    action="{{ path('app_teacher_curriculum_lesson_edit', {id: course.id, sectionId: section.id, lessonId: lesson.id}) }}"
+                                >
+                                    <input type="hidden" name="_token" value="{{ csrf_token('curriculum_lesson_edit_' ~ lesson.id) }}">
+
+                                    {% include 'components/_form_field.html.twig' with {
+                                        id: 'edit_title_' ~ lesson.id,
+                                        name: 'title',
+                                        label: 'Lesson title',
+                                        value: lesson.title,
+                                        required: true,
+                                    } only %}
+
+                                    {% include 'components/_form_field.html.twig' with {
+                                        id: 'edit_kind_' ~ lesson.id,
+                                        name: 'kind',
+                                        label: 'Kind',
+                                        type: 'select',
+                                        value: lesson.kind.value,
+                                        options: [
+                                            {value: 'VIDEO', label: 'VIDEO'},
+                                            {value: 'DOCUMENT', label: 'DOCUMENT'},
+                                        ],
+                                        required: true,
+                                    } only %}
+
+                                    {% include 'components/_form_field.html.twig' with {
+                                        id: 'edit_duration_' ~ lesson.id,
+                                        name: 'duration',
+                                        label: 'Duration (seconds or MM:SS)',
+                                        value: formattedLessonDuration,
+                                        placeholder: 'e.g. 12:30 or 750',
+                                        required: true,
+                                    } only %}
+
+                                    {% include 'components/_form_field.html.twig' with {
+                                        id: 'edit_desc_' ~ lesson.id,
+                                        name: 'description',
+                                        label: 'Description',
+                                        type: 'textarea',
+                                        rows: 2,
+                                        class: 'full-field',
+                                        value: lesson.description|default(''),
+                                        optional: true,
+                                    } only %}
+
+                                    {% include 'components/_form_field.html.twig' with {
+                                        id: 'edit_preview_' ~ lesson.id,
+                                        name: 'isFreePreview',
+                                        label: 'Free preview (visible without purchasing)',
+                                        type: 'checkbox',
+                                        checked: lesson.isFreePreview,
+                                        class: 'full-field',
+                                    } only %}
+
+                                    <div class="full-field child-form-actions">
+                                        <button type="submit" class="button button-sm button-primary">Save lesson changes</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="curriculum-empty-lessons">
+                    <p class="muted tiny">No lessons in this section yet. Use <strong>＋ Add lesson</strong> below to add a video or document lesson.</p>
+                </div>
+            {% endif %}
+
+            <div class="curriculum-add-lesson-wrap" data-controller="toggle">
+                <button
+                    type="button"
+                    class="button button-sm button-outline"
+                    data-action="click->toggle#toggle"
+                    aria-expanded="false"
+                >
+                    ＋ Add lesson
+                </button>
+
+                <div class="curriculum-inline-form" data-toggle-target="panel" hidden>
+                    <form
+                        class="auth-form form-grid"
+                        method="post"
+                        action="{{ path('app_teacher_curriculum_lesson_add', {id: course.id, sectionId: section.id}) }}"
+                    >
+                        <input type="hidden" name="_token" value="{{ csrf_token('curriculum_lesson_add_' ~ section.id) }}">
+
+                        {% include 'components/_form_field.html.twig' with {
+                            id: 'add_title_' ~ section.id,
+                            name: 'title',
+                            label: 'Lesson title',
+                            placeholder: 'e.g. Worked examples',
+                            required: true,
+                        } only %}
+
+                        {% include 'components/_form_field.html.twig' with {
+                            id: 'add_kind_' ~ section.id,
+                            name: 'kind',
+                            label: 'Kind',
+                            type: 'select',
+                            value: 'VIDEO',
+                            options: [
+                                {value: 'VIDEO', label: 'VIDEO'},
+                                {value: 'DOCUMENT', label: 'DOCUMENT'},
+                            ],
+                            required: true,
+                        } only %}
+
+                        {% include 'components/_form_field.html.twig' with {
+                            id: 'add_duration_' ~ section.id,
+                            name: 'duration',
+                            label: 'Duration (seconds or MM:SS)',
+                            placeholder: 'e.g. 12:30 or 750',
+                            required: true,
+                        } only %}
+
+                        {% include 'components/_form_field.html.twig' with {
+                            id: 'add_desc_' ~ section.id,
+                            name: 'description',
+                            label: 'Description',
+                            type: 'textarea',
+                            rows: 2,
+                            class: 'full-field',
+                            placeholder: 'Short overview of what this lesson covers...',
+                            optional: true,
+                        } only %}
+
+                        {% include 'components/_form_field.html.twig' with {
+                            id: 'add_preview_' ~ section.id,
+                            name: 'isFreePreview',
+                            label: 'Free preview (allow learners to preview before buying)',
+                            type: 'checkbox',
+                            class: 'full-field',
+                        } only %}
+
+                        <div class="full-field child-form-actions">
+                            <button type="submit" class="button button-sm button-primary">Add lesson to section →</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+    {% else %}
+        <div class="panel-card">
+            <div class="empty-state compact">
+                <span>▤</span>
+                <h2>No sections yet</h2>
+                <p>Add your first section above to start building this course curriculum.</p>
+            </div>
+        </div>
+    {% endfor %}
+
+    <div class="panel-card curriculum-submit-bar">
+        <div>
+            <strong>Ready for moderation?</strong>
+            <p class="muted tiny">
+                {% if statusValue in ['DRAFT', 'CHANGES_REQUESTED'] %}
+                    {% if canSubmitForReview %}
+                        All submission checks pass. Submit this course for moderation review.
+                    {% else %}
+                        Complete the requirements below before submitting this course for review:
+                    {% endif %}
+                {% elseif statusValue == 'PENDING_REVIEW' and course.submittedAt %}
+                    Submitted on {{ course.submittedAt|date('M j, Y H:i') }} — waiting for admin moderation.
+                {% else %}
+                    This course is currently {{ statusValue|replace({'_': ' '})|lower }}.
+                {% endif %}
+            </p>
+            {% if statusValue in ['DRAFT', 'CHANGES_REQUESTED'] and submissionBlockers is not empty %}
+                <ul class="curriculum-submit-checklist">
+                    {% for blocker in submissionBlockers %}
+                        <li>{{ blocker }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+
+        <form method="post" action="{{ path('app_teacher_course_submit', {id: course.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('course_submit_' ~ course.id) }}">
+            <input type="hidden" name="_redirect" value="curriculum">
+            <button
+                type="submit"
+                class="button button-primary button-lg"
+                {% if statusValue not in ['DRAFT', 'CHANGES_REQUESTED'] %}disabled aria-disabled="true"{% endif %}
+            >
+                Submit for review →
+            </button>
+        </form>
+    </div>
+{% endblock %}
