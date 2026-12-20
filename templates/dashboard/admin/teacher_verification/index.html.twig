@@ -31,13 +31,13 @@
                             <tr>
                                 <td>
                                     <div class="teacher-course-cell">
-                                        <strong>{{ item.firstName }} {{ item.lastName }}</strong>
+                                        <strong>{{ item.fullName }}</strong>
                                         <small>{{ item.email }}</small>
                                     </div>
                                 </td>
-                                <td>{{ item.university }}</td>
-                                <td>{{ item.fieldOfStudy }}</td>
-                                <td>{{ item.submittedAt|date('M j, Y') }}</td>
+                                <td>{{ item.university ?: '—' }}</td>
+                                <td>{{ item.fieldOfStudy ?: '—' }}</td>
+                                <td>{{ item.submittedAt ? item.submittedAt|date('M j, Y') : '—' }}</td>
                                 <td>
                                     {% include 'components/_status_badge.html.twig' with {status: item.verificationStatus} only %}
                                 </td>

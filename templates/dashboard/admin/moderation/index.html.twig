@@ -42,9 +42,9 @@
                                         <small>{{ course.teacherUniversity }}</small>
                                     </div>
                                 </td>
-                                <td>{{ course.subject }} · {{ course.schoolLevels|join(', ') }}</td>
-                                <td class="text-right">{{ course.price }} {{ course.currency }}</td>
-                                <td>{{ course.submittedAt|date('M j, Y') }}</td>
+                                <td>{{ course.subject }}{% if course.schoolLevels is not empty %} · {{ course.schoolLevels|join(', ') }}{% endif %}</td>
+                                <td class="text-right">{{ course.priceFormatted }}</td>
+                                <td>{{ course.submittedAt ? course.submittedAt|date('M j, Y') : '—' }}</td>
                                 <td>
                                     {% include 'components/_status_badge.html.twig' with {status: course.status} only %}
                                 </td>

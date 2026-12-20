@@ -1,124 +1,196 @@
 {% extends 'dashboard/admin/_layout.html.twig' %}
 
 {% block dashboard_content %}
-    {% include 'components/_flash.html.twig' %}
+    <div data-controller="confirm-modal">
+        {% include 'components/_flash.html.twig' %}
 
-    <div class="dashboard-heading">
-        <div>
-            <p class="eyebrow">Teacher verification</p>
-            <h1>{{ item.firstName }} {{ item.lastName }}</h1>
-            <p>{{ item.email }} · Submitted on {{ item.submittedAt|date('M j, Y') }}</p>
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow">Teacher verification</p>
+                <h1>{{ item.fullName }}</h1>
+                <p>
+                    {{ item.email }}
+                    {% if item.submittedAt %}
+                        · Submitted on {{ item.submittedAt|date('M j, Y') }}
+                    {% endif %}
+                </p>
+            </div>
+            <div class="child-progress-header-actions">
+                {% include 'components/_status_badge.html.twig' with {status: item.verificationStatus} only %}
+                <a class="button button-outline" href="{{ path('app_admin_teacher_verifications') }}">← Verification queue</a>
+            </div>
         </div>
-        <div class="child-progress-header-actions">
-            {% include 'components/_status_badge.html.twig' with {status: item.verificationStatus} only %}
-            <a class="button button-outline" href="{{ path('app_admin_teacher_verifications') }}">← Verification queue</a>
-        </div>
-    </div>
 
-    <div class="verification-detail-grid">
-        <div>
-            <section class="panel-card">
-                <h2>Teacher profile</h2>
-                <dl class="checkout-summary-rows">
-                    <div>
-                        <dt>Full name</dt>
-                        <dd>{{ item.firstName }} {{ item.lastName }}</dd>
-                    </div>
-                    <div>
-                        <dt>Email</dt>
-                        <dd>{{ item.email }}</dd>
-                    </div>
-                    <div>
-                        <dt>Phone</dt>
-                        <dd>{{ item.phone }}</dd>
-                    </div>
-                    <div>
-                        <dt>University</dt>
-                        <dd>{{ item.university }}</dd>
-                    </div>
-                    <div>
-                        <dt>Field of study</dt>
-                        <dd>{{ item.fieldOfStudy }}</dd>
-                    </div>
-                    <div>
-                        <dt>Study year</dt>
-                        <dd>Year {{ item.studyYear }}</dd>
-                    </div>
-                    <div>
-                        <dt>Academic degree</dt>
-                        <dd>{{ item.academicDegree }}</dd>
-                    </div>
-                </dl>
-                {% if item.bio|default('') %}
-                    <p class="verification-bio-note">{{ item.bio }}</p>
-                {% endif %}
-            </section>
-
-            <section class="panel-card">
-                <div class="checkout-card-head">
-                    <h2>Submitted proof</h2>
-                    <span class="tag">{{ item.proofKind }}</span>
-                </div>
-
-                {% if item.proofKind == 'IMAGE' %}
-                    <div class="proof-preview-frame">
-                        <img src="{{ asset(item.proofFile) }}" alt="Verification proof for {{ item.firstName }} {{ item.lastName }}">
-                        <div class="proof-preview-caption">
-                            <span>{{ item.proofFilename }}</span>
-                            <a class="table-link" href="{{ asset(item.proofFile) }}" target="_blank" rel="noopener">Open full image ↗</a>
+        <div class="verification-detail-grid">
+            <div>
+                <section class="panel-card">
+                    <h2>Teacher profile</h2>
+                    <dl class="checkout-summary-rows">
+                        <div>
+                            <dt>Full name</dt>
+                            <dd>{{ item.fullName }}</dd>
                         </div>
+                        <div>
+                            <dt>Email</dt>
+                            <dd>{{ item.email }}</dd>
+                        </div>
+                        <div>
+                            <dt>Phone</dt>
+                            <dd>{{ item.phone ?: '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt>University</dt>
+                            <dd>{{ item.university ?: '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Field of study</dt>
+                            <dd>{{ item.fieldOfStudy ?: '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Study year</dt>
+                            <dd>{{ item.studyYear is not null ? ('Year ' ~ item.studyYear) : 'Not specified' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Academic degree</dt>
+                            <dd>{{ item.academicDegree ?: '—' }}</dd>
+                        </div>
+                    </dl>
+                    {% if item.bio|default('') %}
+                        <p class="verification-bio-note">{{ item.bio }}</p>
+                    {% endif %}
+                </section>
+
+                <section class="panel-card">
+                    <div class="checkout-card-head">
+                        <h2>Submitted proof</h2>
+                        {% if item.proofKind %}
+                            <span class="tag">{{ item.proofKind }}</span>
+                        {% endif %}
                     </div>
+
+                    {% if item.proofExists %}
+                        {% if item.proofKind == 'IMAGE' %}
+                            <div class="proof-preview-frame">
+                                <img
+                                    src="{{ path('app_admin_teacher_verification_proof', {id: item.id}) }}"
+                                    alt="Verification proof for {{ item.fullName }}"
+                                >
+                                <div class="proof-preview-caption">
+                                    <span>{{ item.proofFilename }}</span>
+                                    <span class="table-actions">
+                                        <a class="table-link" href="{{ path('app_admin_teacher_verification_proof', {id: item.id}) }}" target="_blank" rel="noopener">Open full image ↗</a>
+                                        <a class="table-link" href="{{ path('app_admin_teacher_verification_proof', {id: item.id, download: 1}) }}">↓ Download</a>
+                                    </span>
+                                </div>
+                            </div>
+                        {% else %}
+                            <div class="lesson-download-card">
+                                <div class="lesson-download-icon" aria-hidden="true">▤</div>
+                                <div class="lesson-download-info">
+                                    <span class="tag">PDF document</span>
+                                    <h2>{{ item.proofFilename }}</h2>
+                                    <p>University enrollment certificate submitted for review.</p>
+                                </div>
+                                <div class="table-actions">
+                                    <a
+                                        class="button button-outline"
+                                        href="{{ path('app_admin_teacher_verification_proof', {id: item.id}) }}"
+                                        target="_blank"
+                                        rel="noopener"
+                                    >
+                                        Open PDF ↗
+                                    </a>
+                                    <a
+                                        class="button button-primary"
+                                        href="{{ path('app_admin_teacher_verification_proof', {id: item.id, download: 1}) }}"
+                                    >
+                                        ↓ Download PDF
+                                    </a>
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% else %}
+                        <div class="empty-state compact">
+                            <span>▤</span>
+                            <h2>No proof file available</h2>
+                            <p>This teacher does not have a readable verification document stored on disk.</p>
+                        </div>
+                    {% endif %}
+                </section>
+            </div>
+
+            <aside class="panel-card verification-decision-stack">
+                <h2>Moderation decision</h2>
+
+                {% if item.verificationStatus == 'PENDING' %}
+                    <p class="muted">Approve this teacher to grant the Verified badge, or reject with clear feedback.</p>
+
+                    <form
+                        method="post"
+                        action="{{ path('app_admin_teacher_verification_approve', {id: item.id}) }}"
+                        data-action="submit->confirm-modal#confirm"
+                        data-confirm-title="Approve teacher verification?"
+                        data-confirm-message="Verify {{ item.fullName }}? They will receive the Verified badge and be allowed to create courses."
+                        data-confirm-label="Approve teacher"
+                        data-confirm-variant="primary"
+                    >
+                        <input type="hidden" name="_token" value="{{ csrf_token('admin_verify_approve_' ~ item.id) }}">
+                        <button type="submit" class="button button-primary button-full button-lg">
+                            Approve teacher ✓
+                        </button>
+                    </form>
+
+                    <div class="auth-divider"><span>OR REJECT</span></div>
+
+                    {{ form_start(rejectionForm, {
+                        action: path('app_admin_teacher_verification_reject', {id: item.id}),
+                        attr: {
+                            class: 'auth-form',
+                            'data-action': 'submit->confirm-modal#confirm',
+                            'data-confirm-title': 'Reject teacher verification?',
+                            'data-confirm-message': 'Reject ' ~ item.fullName ~ ' with this reason? The teacher will see your feedback on their Verification page and can resubmit.',
+                            'data-confirm-label': 'Reject verification',
+                            'data-confirm-variant': 'danger',
+                        },
+                    }) }}
+                        {{ form_errors(rejectionForm) }}
+
+                        <div class="form-field {{ rejectionForm.rejectionReason.vars.errors|length > 0 ? 'has-error' : '' }}">
+                            {{ form_label(rejectionForm.rejectionReason) }}
+                            {{ form_widget(rejectionForm.rejectionReason) }}
+                            <p class="form-help">Required. Maximum 255 characters.</p>
+                            {{ form_errors(rejectionForm.rejectionReason) }}
+                        </div>
+
+                        <button type="submit" class="button button-danger button-full">
+                            Reject verification
+                        </button>
+                    {{ form_end(rejectionForm) }}
+                {% elseif item.verificationStatus == 'VERIFIED' %}
+                    <p class="muted">
+                        This teacher is already verified{% if item.verifiedAt %} (approved on {{ item.verifiedAt|date('M j, Y · H:i') }}){% endif %}.
+                    </p>
+                {% elseif item.verificationStatus == 'REJECTED' %}
+                    <p class="muted">This submission was rejected. Waiting for the teacher to upload a new proof.</p>
+                    {% if item.rejectionReason %}
+                        <div class="rejection-reason-box" role="alert">
+                            <strong>Rejection reason</strong>
+                            <p>{{ item.rejectionReason }}</p>
+                        </div>
+                    {% endif %}
                 {% else %}
-                    <div class="lesson-download-card">
-                        <div class="lesson-download-icon" aria-hidden="true">▤</div>
-                        <div class="lesson-download-info">
-                            <span class="tag">PDF document</span>
-                            <h2>{{ item.proofFilename }}</h2>
-                            <p>University enrollment certificate submitted for review.</p>
-                        </div>
-                        <a
-                            class="button button-outline"
-                            href="{{ path('app_admin_teacher_verification_show', {id: item.id, download: 1}) }}"
-                        >
-                            ↓ Open PDF
-                        </a>
-                    </div>
+                    <p class="muted">This teacher has not submitted a verification proof yet.</p>
                 {% endif %}
-            </section>
+            </aside>
         </div>
 
-        <aside class="panel-card verification-decision-stack">
-            <h2>Moderation decision</h2>
-            <p class="muted">Approve this teacher to grant the Verified badge, or reject with clear feedback.</p>
-
-            <form method="post" action="{{ path('app_admin_teacher_verification_approve', {id: item.id}) }}">
-                <input type="hidden" name="_token" value="{{ csrf_token('admin_verify_approve_' ~ item.id) }}">
-                <button type="submit" class="button button-primary button-full button-lg">
-                    Approve teacher ✓
-                </button>
-            </form>
-
-            <div class="auth-divider"><span>OR REJECT</span></div>
-
-            <form class="auth-form" method="post" action="{{ path('app_admin_teacher_verification_reject', {id: item.id}) }}">
-                <input type="hidden" name="_token" value="{{ csrf_token('admin_verify_reject_' ~ item.id) }}">
-
-                {% include 'components/_form_field.html.twig' with {
-                    name: 'rejectionReason',
-                    label: 'Rejection reason',
-                    type: 'textarea',
-                    rows: 4,
-                    value: rejectReason|default(''),
-                    placeholder: 'Explain what is unclear or missing so the teacher can resubmit...',
-                    maxlength: 255,
-                    required: true,
-                    error: rejectError|default(null),
-                } only %}
-
-                <button type="submit" class="button button-danger button-full">
-                    Reject verification
-                </button>
-            </form>
-        </aside>
+        <dialog class="confirm-dialog" data-confirm-modal-target="dialog" aria-labelledby="confirm-dialog-title">
+            <h2 id="confirm-dialog-title" data-confirm-modal-target="title">Confirm action</h2>
+            <p data-confirm-modal-target="message">Are you sure?</p>
+            <div class="confirm-dialog-actions">
+                <button type="button" class="button button-outline" data-action="click->confirm-modal#cancel">Cancel</button>
+                <button type="button" class="button button-primary" data-confirm-modal-target="confirmButton" data-action="click->confirm-modal#proceed">Confirm</button>
+            </div>
+        </dialog>
     </div>
 {% endblock %}

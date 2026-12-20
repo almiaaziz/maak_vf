@@ -7,76 +7,61 @@
         <div>
             <p class="eyebrow">Platform users</p>
             <h1>{{ isEdit ? 'Edit user' : 'Add user' }}</h1>
-            <p>{{ isEdit ? 'Update account details and role assignment.' : 'Create a new parent, teacher, or admin account with a temporary password.' }}</p>
+            <p>{{ isEdit ? 'Update account details, role assignment, or password.' : 'Create a new parent, teacher, or admin account with a temporary password.' }}</p>
         </div>
-        <a class="button button-outline" href="{{ path('app_admin_users') }}">← Back to users</a>
+        <div class="child-progress-header-actions">
+            {% if isEdit and targetUser %}
+                {% include 'components/_status_badge.html.twig' with {status: targetUser.deletedAt ? 'DELETED' : targetUser.status} only %}
+            {% endif %}
+            <a class="button button-outline" href="{{ path('app_admin_users') }}">← Back to users</a>
+        </div>
     </div>
 
     <div class="panel-card child-form-card">
-        <form
-            class="auth-form form-grid"
-            method="post"
-            action="{{ isEdit ? path('app_admin_users_edit', {id: userId}) : path('app_admin_users_new') }}"
-        >
-            <input type="hidden" name="_token" value="{{ csrf_token(isEdit ? ('admin_user_edit_' ~ userId) : 'admin_user_new') }}">
+        {{ form_start(userForm, {attr: {class: 'auth-form form-grid', novalidate: 'novalidate'}}) }}
+            {{ form_errors(userForm) }}
 
-            {% include 'components/_form_field.html.twig' with {
-                name: 'firstName',
-                label: 'First name',
-                value: formData.firstName|default(''),
-                placeholder: 'e.g. Amira',
-                maxlength: 100,
-                required: true,
-                error: errors.firstName|default(null),
-            } only %}
+            <div class="form-field {{ userForm.firstName.vars.errors|length > 0 ? 'has-error' : '' }}">
+                {{ form_label(userForm.firstName) }}
+                {{ form_widget(userForm.firstName) }}
+                {{ form_errors(userForm.firstName) }}
+            </div>
 
-            {% include 'components/_form_field.html.twig' with {
-                name: 'lastName',
-                label: 'Last name',
-                value: formData.lastName|default(''),
-                placeholder: 'e.g. Ben Salem',
-                maxlength: 100,
-                required: true,
-                error: errors.lastName|default(null),
-            } only %}
+            <div class="form-field {{ userForm.lastName.vars.errors|length > 0 ? 'has-error' : '' }}">
+                {{ form_label(userForm.lastName) }}
+                {{ form_widget(userForm.lastName) }}
+                {{ form_errors(userForm.lastName) }}
+            </div>
 
-            {% include 'components/_form_field.html.twig' with {
-                name: 'email',
-                label: 'Email address',
-                type: 'email',
-                value: formData.email|default(''),
-                placeholder: 'user@example.com',
-                maxlength: 180,
-                required: true,
-                error: errors.email|default(null),
-            } only %}
+            <div class="form-field {{ userForm.email.vars.errors|length > 0 ? 'has-error' : '' }}">
+                {{ form_label(userForm.email) }}
+                {{ form_widget(userForm.email) }}
+                {{ form_errors(userForm.email) }}
+            </div>
 
-            {% include 'components/_form_field.html.twig' with {
-                name: 'role',
-                label: 'Role',
-                type: 'select',
-                value: formData.role|default('ROLE_PARENT'),
-                options: [
-                    {value: 'ROLE_PARENT', label: 'Parent'},
-                    {value: 'ROLE_TEACHER', label: 'Teacher'},
-                    {value: 'ROLE_ADMIN', label: 'Admin'},
-                ],
-                required: true,
-                error: errors.role|default(null),
-            } only %}
+            <div class="form-field {{ userForm.role.vars.errors|length > 0 ? 'has-error' : '' }}">
+                {{ form_label(userForm.role) }}
+                {{ form_widget(userForm.role) }}
+                {{ form_errors(userForm.role) }}
+            </div>
 
-            {% include 'components/_form_field.html.twig' with {
-                name: 'temporaryPassword',
-                label: isEdit ? 'New temporary password' : 'Temporary password',
-                type: 'password',
-                class: 'full-field',
-                placeholder: 'At least 8 characters',
-                autocomplete: 'new-password',
-                required: not isEdit,
-                optional: isEdit,
-                help: isEdit ? 'Leave blank to keep the existing password.' : 'Share this temporary password with the user so they can sign in.',
-                error: errors.temporaryPassword|default(null),
-            } only %}
+            <div class="form-field full-field {{ userForm.isSuperAdmin.vars.errors|length > 0 ? 'has-error' : '' }}">
+                <label class="form-check">
+                    {{ form_widget(userForm.isSuperAdmin) }}
+                    <span>{{ userForm.isSuperAdmin.vars.label }}</span>
+                </label>
+                <p class="form-help">Applies when Role is Admin. The last active super administrator cannot be suspended or deleted.</p>
+                {{ form_errors(userForm.isSuperAdmin) }}
+            </div>
+
+            <div class="form-field full-field {{ userForm.temporaryPassword.vars.errors|length > 0 ? 'has-error' : '' }}">
+                {{ form_label(userForm.temporaryPassword) }}
+                {{ form_widget(userForm.temporaryPassword) }}
+                <p class="form-help">
+                    {{ isEdit ? 'Leave blank to keep the existing password (minimum 8 characters if changed).' : 'Share this temporary password with the user so they can sign in.' }}
+                </p>
+                {{ form_errors(userForm.temporaryPassword) }}
+            </div>
 
             <div class="full-field child-form-actions">
                 <a class="button button-outline" href="{{ path('app_admin_users') }}">Cancel</a>
@@ -84,6 +69,6 @@
                     {{ isEdit ? 'Save changes →' : 'Create user →' }}
                 </button>
             </div>
-        </form>
+        {{ form_end(userForm) }}
     </div>
 {% endblock %}

@@ -7,12 +7,23 @@
         <div>
             <p class="eyebrow">Security &amp; compliance</p>
             <h1>Audit logs</h1>
-            <p>Track administrative actions, target entities, and IP addresses.</p>
+            <p>Read-only log of administrative actions, target entities, data snapshots, and request context.</p>
         </div>
+        <span class="status-badge status-badge-neutral">{{ totalItems|default(logs|length) }} events</span>
     </div>
 
     <div class="panel-card">
         <form class="admin-filter-bar" method="get" action="{{ path('app_admin_audit_logs') }}">
+            <label class="admin-search-input">
+                <span class="sr-only">Search audit logs</span>
+                <input
+                    type="search"
+                    name="q"
+                    value="{{ searchQuery|default('') }}"
+                    placeholder="Search actor email, entity ID, action, or IP..."
+                >
+            </label>
+
             <label class="admin-filter-select">
                 <span class="sr-only">Filter by action</span>
                 <select name="action">
@@ -25,8 +36,20 @@
                 </select>
             </label>
 
+            <label class="admin-filter-select">
+                <span class="sr-only">Filter by entity type</span>
+                <select name="entityType">
+                    <option value="">All entities</option>
+                    {% for entityOption in availableEntityTypes %}
+                        <option value="{{ entityOption }}" {% if selectedEntityType == entityOption %}selected{% endif %}>
+                            {{ entityOption }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </label>
+
             <button type="submit" class="button button-primary">Filter</button>
-            {% if selectedAction %}
+            {% if selectedAction or selectedEntityType or searchQuery %}
                 <a class="button button-outline" href="{{ path('app_admin_audit_logs') }}">Clear</a>
             {% endif %}
         </form>
@@ -39,33 +62,65 @@
                             <th>Date</th>
                             <th>Actor</th>
                             <th>Action</th>
-                            <th>Entity</th>
-                            <th>IP address</th>
+                            <th>Entity &amp; changes</th>
+                            <th>IP / Request</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for log in logs %}
                             <tr>
-                                <td>{{ log.createdAt|date('M j, Y · H:i') }}</td>
+                                <td>{{ log.createdAt|date('M j, Y · H:i:s') }}</td>
                                 <td>
                                     <div class="teacher-course-cell">
-                                        <strong>{{ log.actorName }}</strong>
-                                        <small>{{ log.actorEmail }}</small>
+                                        <strong>{{ log.actor ? log.actor.email : 'System' }}</strong>
+                                        <small>{{ log.actorRole }}</small>
                                     </div>
                                 </td>
                                 <td><code class="audit-action-code">{{ log.action }}</code></td>
-                                <td>{{ log.entity }}</td>
-                                <td><code>{{ log.ipAddress }}</code></td>
+                                <td>
+                                    <div class="teacher-course-cell">
+                                        <strong>{{ log.entityType }}{% if log.entityId %} #{{ log.entityId }}{% endif %}</strong>
+                                        {% if log.beforeData or log.afterData %}
+                                            <small class="muted">
+                                                {% if log.beforeData %}Before: {{ log.beforeData|json_encode }}{% endif %}
+                                                {% if log.beforeData and log.afterData %} → {% endif %}
+                                                {% if log.afterData %}After: {{ log.afterData|json_encode }}{% endif %}
+                                            </small>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="teacher-course-cell">
+                                        <code>{{ log.ip ?: '—' }}</code>
+                                        {% if log.requestId %}
+                                            <small class="muted">req {{ log.requestId|slice(0, 12) }}</small>
+                                        {% endif %}
+                                    </div>
+                                </td>
                             </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
+
+            {% include 'components/_pagination.html.twig' with {
+                currentPage: currentPage,
+                totalPages: totalPages,
+                totalItems: totalItems,
+                route: 'app_admin_audit_logs',
+                routeParams: {
+                    q: searchQuery ?: null,
+                    action: selectedAction ?: null,
+                    entityType: selectedEntityType ?: null,
+                }|filter(v => v is not null),
+            } only %}
         {% else %}
             <div class="empty-state compact">
                 <h2>No audit logs found</h2>
-                <p>No log entries match the selected action filter.</p>
-                <a class="button button-outline" href="{{ path('app_admin_audit_logs') }}">Show all logs</a>
+                <p>Perform an admin verification, moderation, user, or taxonomy action, or clear your filters.</p>
+                {% if selectedAction or selectedEntityType or searchQuery %}
+                    <a class="button button-outline" href="{{ path('app_admin_audit_logs') }}">Show all logs</a>
+                {% endif %}
             </div>
         {% endif %}
     </div>

@@ -8,7 +8,7 @@
             <div>
                 <p class="eyebrow">Platform users</p>
                 <h1>Users</h1>
-                <p>Search, filter, create, suspend, or remove platform accounts.</p>
+                <p>Search, filter, create, edit, suspend, reactivate, or soft-delete platform accounts.</p>
             </div>
             <a class="button button-primary" href="{{ path('app_admin_users_new') }}">＋ Add user</a>
         </div>
@@ -68,10 +68,17 @@
                         </thead>
                         <tbody>
                             {% for userItem in users %}
-                                {% set fullName = userItem.firstName ~ ' ' ~ userItem.lastName %}
+                                {% set fullName = userItem.fullName %}
                                 {% set isSuspended = userItem.status == 'SUSPENDED' %}
                                 <tr>
-                                    <td><strong>{{ fullName }}</strong></td>
+                                    <td>
+                                        <div class="teacher-course-cell">
+                                            <strong>{{ fullName }}</strong>
+                                            {% if userItem.isSuperAdmin %}
+                                                <small class="muted">Super admin</small>
+                                            {% endif %}
+                                        </div>
+                                    </td>
                                     <td>{{ userItem.email }}</td>
                                     <td>
                                         <span class="role-pill role-pill-{{ userItem.role|replace({'ROLE_': ''})|lower }}">
@@ -81,7 +88,7 @@
                                     <td>
                                         {% include 'components/_status_badge.html.twig' with {status: userItem.status} only %}
                                     </td>
-                                    <td>{{ userItem.createdAt|date('M j, Y') }}</td>
+                                    <td>{{ userItem.createdAt ? userItem.createdAt|date('M j, Y') : '—' }}</td>
                                     <td class="text-right">
                                         <div class="teacher-table-actions">
                                             <a class="button button-sm button-outline" href="{{ path('app_admin_users_edit', {id: userItem.id}) }}">Edit</a>
@@ -99,7 +106,11 @@
                                                 <button
                                                     type="submit"
                                                     class="button button-sm button-outline"
-                                                    {% if userItem.status == 'DELETED' %}disabled aria-disabled="true"{% endif %}
+                                                    {% if not userItem.canSuspendOrReactivate %}
+                                                        disabled
+                                                        aria-disabled="true"
+                                                        title="{{ userItem.suspendGuardReason }}"
+                                                    {% endif %}
                                                 >
                                                     {{ isSuspended ? 'Reactivate' : 'Suspend' }}
                                                 </button>
@@ -109,8 +120,8 @@
                                                 method="post"
                                                 action="{{ path('app_admin_users_delete', {id: userItem.id}) }}"
                                                 data-action="submit->confirm-modal#confirm"
-                                                data-confirm-title="Delete user?"
-                                                data-confirm-message="Are you sure you want to delete {{ fullName }} ({{ userItem.email }})?"
+                                                data-confirm-title="Soft-delete user?"
+                                                data-confirm-message="Soft-delete {{ fullName }} ({{ userItem.email }})? They will no longer be able to log in."
                                                 data-confirm-label="Delete"
                                                 data-confirm-variant="danger"
                                             >
@@ -118,7 +129,11 @@
                                                 <button
                                                     type="submit"
                                                     class="button button-sm button-danger-outline"
-                                                    {% if userItem.status == 'DELETED' %}disabled aria-disabled="true"{% endif %}
+                                                    {% if not userItem.canDelete %}
+                                                        disabled
+                                                        aria-disabled="true"
+                                                        title="{{ userItem.deleteGuardReason }}"
+                                                    {% endif %}
                                                 >
                                                     Delete
                                                 </button>
@@ -130,6 +145,18 @@
                         </tbody>
                     </table>
                 </div>
+
+                {% include 'components/_pagination.html.twig' with {
+                    currentPage: currentPage,
+                    totalPages: totalPages,
+                    totalItems: totalItems,
+                    route: 'app_admin_users',
+                    routeParams: {
+                        q: searchQuery ?: null,
+                        role: selectedRole ?: null,
+                        status: selectedStatus ?: null,
+                    }|filter(v => v is not null),
+                } only %}
             {% else %}
                 <div class="empty-state compact">
                     <span>♧</span>

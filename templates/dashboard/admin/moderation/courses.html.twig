@@ -1,0 +1,168 @@
+{% extends 'dashboard/admin/_layout.html.twig' %}
+
+{% block dashboard_content %}
+    <div data-controller="confirm-modal">
+        {% include 'components/_flash.html.twig' %}
+
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow">Catalogue control</p>
+                <h1>Courses</h1>
+                <p>Inspect all courses across statuses and manage publication or suspension.</p>
+            </div>
+            <a class="button button-primary" href="{{ path('app_admin_pending_courses') }}">Review pending queue →</a>
+        </div>
+
+        <div class="panel-card">
+            <form class="admin-filter-bar" method="get" action="{{ path('app_admin_courses') }}">
+                <label class="admin-filter-select">
+                    <span class="sr-only">Filter by status</span>
+                    <select name="status">
+                        <option value="">All statuses</option>
+                        {% for statusOption in statuses %}
+                            <option value="{{ statusOption.value }}" {% if selectedStatus == statusOption.value %}selected{% endif %}>
+                                {{ statusOption.value|replace({'_': ' '})|lower|capitalize }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <button type="submit" class="button button-primary">Filter</button>
+                {% if selectedStatus %}
+                    <a class="button button-outline" href="{{ path('app_admin_courses') }}">Clear</a>
+                {% endif %}
+            </form>
+
+            {% if courses is not empty %}
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Course</th>
+                                <th>Teacher</th>
+                                <th>Subject &amp; Levels</th>
+                                <th class="text-right">Price</th>
+                                <th>Status</th>
+                                <th class="text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for course in courses %}
+                                <tr>
+                                    <td>
+                                        <div class="teacher-course-cell">
+                                            <strong>
+                                                <a href="{{ path('app_admin_course_show', {id: course.id}) }}">{{ course.title }}</a>
+                                            </strong>
+                                            <small>{{ course.language }} · {{ course.lessonCount }} lessons · {{ course.durationFormatted }}</small>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="teacher-course-cell">
+                                            <strong>{{ course.teacherName }}</strong>
+                                            <small>{{ course.teacherUniversity }}</small>
+                                        </div>
+                                    </td>
+                                    <td>{{ course.subject }}{% if course.schoolLevels is not empty %} · {{ course.schoolLevels|join(', ') }}{% endif %}</td>
+                                    <td class="text-right">{{ course.priceFormatted }}</td>
+                                    <td>
+                                        {% include 'components/_status_badge.html.twig' with {status: course.status} only %}
+                                    </td>
+                                    <td class="text-right">
+                                        <div class="teacher-table-actions">
+                                            <a class="button button-sm button-outline" href="{{ path('app_admin_course_show', {id: course.id}) }}">
+                                                {{ course.status == 'PENDING_REVIEW' ? 'Review course →' : 'View course →' }}
+                                            </a>
+
+                                            {% if course.status in ['APPROVED', 'UNPUBLISHED'] %}
+                                                <form
+                                                    method="post"
+                                                    action="{{ path('app_admin_pending_course_publish', {id: course.id}) }}"
+                                                    data-action="submit->confirm-modal#confirm"
+                                                    data-confirm-title="Publish course?"
+                                                    data-confirm-message="Make &quot;{{ course.title }}&quot; visible to families in the public catalogue?"
+                                                    data-confirm-label="Publish"
+                                                    data-confirm-variant="primary"
+                                                >
+                                                    <input type="hidden" name="_token" value="{{ csrf_token('admin_course_publish_' ~ course.id) }}">
+                                                    <input type="hidden" name="_redirect" value="courses">
+                                                    <button type="submit" class="button button-sm button-primary">Publish</button>
+                                                </form>
+                                            {% endif %}
+
+                                            {% if course.status == 'PUBLISHED' %}
+                                                <form
+                                                    method="post"
+                                                    action="{{ path('app_admin_pending_course_unpublish', {id: course.id}) }}"
+                                                    data-action="submit->confirm-modal#confirm"
+                                                    data-confirm-title="Unpublish course?"
+                                                    data-confirm-message="Hide &quot;{{ course.title }}&quot; from the public catalogue?"
+                                                    data-confirm-label="Unpublish"
+                                                    data-confirm-variant="danger"
+                                                >
+                                                    <input type="hidden" name="_token" value="{{ csrf_token('admin_course_unpublish_' ~ course.id) }}">
+                                                    <input type="hidden" name="_redirect" value="courses">
+                                                    <button type="submit" class="button button-sm button-outline">Unpublish</button>
+                                                </form>
+                                            {% endif %}
+
+                                            {% if course.status in ['APPROVED', 'PUBLISHED', 'UNPUBLISHED'] %}
+                                                <form
+                                                    method="post"
+                                                    action="{{ path('app_admin_pending_course_suspend', {id: course.id}) }}"
+                                                    data-action="submit->confirm-modal#confirm"
+                                                    data-confirm-title="Suspend course?"
+                                                    data-confirm-message="Suspend &quot;{{ course.title }}&quot;? It will remain inaccessible until restored."
+                                                    data-confirm-label="Suspend"
+                                                    data-confirm-variant="danger"
+                                                >
+                                                    <input type="hidden" name="_token" value="{{ csrf_token('admin_course_suspend_' ~ course.id) }}">
+                                                    <input type="hidden" name="_redirect" value="courses">
+                                                    <button type="submit" class="button button-sm button-danger-outline">Suspend</button>
+                                                </form>
+                                            {% endif %}
+
+                                            {% if course.status == 'SUSPENDED' %}
+                                                <form
+                                                    method="post"
+                                                    action="{{ path('app_admin_pending_course_restore', {id: course.id}) }}"
+                                                    data-action="submit->confirm-modal#confirm"
+                                                    data-confirm-title="Restore course?"
+                                                    data-confirm-message="Restore &quot;{{ course.title }}&quot; to unpublished status?"
+                                                    data-confirm-label="Restore"
+                                                    data-confirm-variant="primary"
+                                                >
+                                                    <input type="hidden" name="_token" value="{{ csrf_token('admin_course_restore_' ~ course.id) }}">
+                                                    <input type="hidden" name="_redirect" value="courses">
+                                                    <button type="submit" class="button button-sm button-outline">Restore</button>
+                                                </form>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state compact">
+                    <span>▤</span>
+                    <h2>No matching courses</h2>
+                    <p>No courses found for the selected status filter.</p>
+                    {% if selectedStatus %}
+                        <a class="button button-outline" href="{{ path('app_admin_courses') }}">Clear filter</a>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+
+        <dialog class="confirm-dialog" data-confirm-modal-target="dialog" aria-labelledby="confirm-dialog-title">
+            <h2 id="confirm-dialog-title" data-confirm-modal-target="title">Confirm action</h2>
+            <p data-confirm-modal-target="message">Are you sure?</p>
+            <div class="confirm-dialog-actions">
+                <button type="button" class="button button-outline" data-action="click->confirm-modal#cancel">Cancel</button>
+                <button type="button" class="button button-primary" data-confirm-modal-target="confirmButton" data-action="click->confirm-modal#proceed">Confirm</button>
+            </div>
+        </dialog>
+    </div>
+{% endblock %}

@@ -15,8 +15,17 @@
         <h2>Add {{ itemLabel|lower }}</h2>
         <form class="curriculum-add-section-form" method="post" action="{{ path(addRoute) }}">
             <input type="hidden" name="_token" value="{{ csrf_token(csrfPrefix ~ '_add') }}">
-            <input type="text" name="name" placeholder="e.g. {{ samplePlaceholder }}" required maxlength="100">
-            <input type="text" name="code" placeholder="Short code (optional)" maxlength="30">
+            <input type="text" name="name" placeholder="e.g. {{ samplePlaceholder }}" required maxlength="255">
+            {% if isSchoolLevel %}
+                <input type="text" name="code" placeholder="Code (e.g. PRIMARY_1_6)" maxlength="64">
+                <span class="admin-filter-select">
+                    <select name="cycle" aria-label="School cycle">
+                        {% for cycle in cycles %}
+                            <option value="{{ cycle.value }}">{{ cycle.label }}</option>
+                        {% endfor %}
+                    </select>
+                </span>
+            {% endif %}
             <button type="submit" class="button button-primary">＋ Add {{ itemLabel|lower }}</button>
         </form>
     </div>
@@ -29,7 +38,10 @@
                         <tr>
                             <th>Order</th>
                             <th>Name</th>
-                            <th>Code</th>
+                            {% if isSchoolLevel %}
+                                <th>Code</th>
+                                <th>Cycle</th>
+                            {% endif %}
                             <th>Status</th>
                             <th class="text-right">Actions</th>
                         </tr>
@@ -37,19 +49,31 @@
                     <tbody>
                         {% for item in items %}
                             <tr data-controller="toggle">
-                                <td><span class="taxonomy-order-badge">#{{ loop.index }}</span></td>
+                                <td><span class="taxonomy-order-badge">#{{ item.position }}</span></td>
                                 <td>
                                     <strong>{{ item.name }}</strong>
                                     <div class="curriculum-inline-form" data-toggle-target="panel" hidden>
                                         <form class="curriculum-add-section-form" method="post" action="{{ path(editRoute, {id: item.id}) }}">
                                             <input type="hidden" name="_token" value="{{ csrf_token(csrfPrefix ~ '_edit_' ~ item.id) }}">
-                                            <input type="text" name="name" value="{{ item.name }}" required maxlength="100">
-                                            <input type="text" name="code" value="{{ item.code }}" placeholder="Code" maxlength="30">
+                                            <input type="text" name="name" value="{{ item.name }}" required maxlength="255">
+                                            {% if isSchoolLevel %}
+                                                <input type="text" name="code" value="{{ item.code }}" placeholder="Code" maxlength="64">
+                                                <span class="admin-filter-select">
+                                                    <select name="cycle" aria-label="School cycle">
+                                                        {% for cycle in cycles %}
+                                                            <option value="{{ cycle.value }}" {% if item.cycle.value == cycle.value %}selected{% endif %}>{{ cycle.label }}</option>
+                                                        {% endfor %}
+                                                    </select>
+                                                </span>
+                                            {% endif %}
                                             <button type="submit" class="button button-sm button-primary">Save</button>
                                         </form>
                                     </div>
                                 </td>
-                                <td><code>{{ item.code }}</code></td>
+                                {% if isSchoolLevel %}
+                                    <td><code>{{ item.code }}</code></td>
+                                    <td><span class="tag">{{ item.cycle.label }}</span></td>
+                                {% endif %}
                                 <td>
                                     {% include 'components/_status_badge.html.twig' with {status: item.isActive ? 'ACTIVE' : 'INACTIVE'} only %}
                                 </td>

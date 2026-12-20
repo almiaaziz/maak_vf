@@ -22,6 +22,9 @@
                         {% if setting.description|default('') %}
                             <small>{{ setting.description }}</small>
                         {% endif %}
+                        {% if setting.updatedAt %}
+                            <small class="muted">Updated {{ setting.updatedAt|date('M j, Y · H:i') }}</small>
+                        {% endif %}
                     </div>
                     <div class="settings-kv-value">
                         <label class="sr-only" for="setting_{{ setting.key }}">{{ setting.key }}</label>

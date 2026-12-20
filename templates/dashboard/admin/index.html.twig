@@ -16,7 +16,7 @@
                 <span>♧</span>
                 <small>Total users</small>
                 <strong>{{ metrics.totalUsers }}</strong>
-                <em>Registered platform accounts</em>
+                <em><a class="table-link" href="{{ path('app_admin_users') }}">Manage active accounts →</a></em>
             </div>
             <div class="metric-card">
                 <span>✓</span>
@@ -28,15 +28,65 @@
                 <span>◷</span>
                 <small>Pending courses</small>
                 <strong>{{ metrics.pendingCourses }}</strong>
-                <em><a class="table-link" href="{{ path('app_admin_pending_courses') }}">Review course queue →</a></em>
+                <em><a class="table-link" href="{{ path('app_admin_pending_courses') }}">Review course queue ({{ metrics.publishedCourses }} published) →</a></em>
             </div>
             <div class="metric-card">
                 <span>▣</span>
                 <small>Revenue this month</small>
-                <strong>{{ metrics.revenueThisMonth }} TND</strong>
-                <em><a class="table-link" href="{{ path('app_admin_orders_payments') }}">View orders &amp; payments →</a></em>
+                <strong>{{ metrics.revenueThisMonth is not null ? (metrics.revenueThisMonth ~ ' TND') : '—' }}</strong>
+                <em>
+                    <span class="admin-placeholder-pill">Phase 3 placeholder</span>
+                    <a class="table-link" href="{{ path('app_admin_orders_payments') }}">Orders &amp; payments →</a>
+                </em>
             </div>
         </div>
+
+        <section class="panel-card" aria-labelledby="admin-needs-action-heading">
+            <div class="admin-panel-head">
+                <div>
+                    <h2 id="admin-needs-action-heading">Needs your action</h2>
+                    <p class="muted tiny">Pending teacher verification proofs and submitted courses awaiting review.</p>
+                </div>
+                <div class="table-actions">
+                    <a class="button button-sm button-outline" href="{{ path('app_admin_teacher_verifications') }}">
+                        Teachers ({{ metrics.pendingTeachers }})
+                    </a>
+                    <a class="button button-sm button-outline" href="{{ path('app_admin_pending_courses') }}">
+                        Courses ({{ metrics.pendingCourses }})
+                    </a>
+                </div>
+            </div>
+
+            {% if actionItems is not empty %}
+                <ul class="admin-action-list">
+                    {% for item in actionItems %}
+                        <li class="admin-action-item">
+                            <div class="admin-action-info">
+                                <div class="admin-action-title-row">
+                                    <strong>{{ item.title }}</strong>
+                                    {% include 'components/_status_badge.html.twig' with {status: item.badgeStatus} only %}
+                                </div>
+                                <p>
+                                    {{ item.subtitle }}
+                                    {% if item.date %}
+                                        · Submitted {{ item.date|date('M j, Y') }}
+                                    {% endif %}
+                                </p>
+                            </div>
+                            <a class="button button-sm button-primary" href="{{ path(item.route, item.routeParams) }}">
+                                {{ item.actionLabel }}
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="empty-state compact">
+                    <span>✓</span>
+                    <h2>All moderation queues are clear</h2>
+                    <p>No pending teacher verifications or submitted courses require action right now.</p>
+                </div>
+            {% endif %}
+        </section>
 
         <div class="quick-actions">
             <a href="{{ path('app_admin_users') }}">
