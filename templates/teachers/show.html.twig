@@ -6,16 +6,39 @@
     {% include 'components/_navbar.html.twig' %}
 
     <main class="page-wrap teacher-page">
-        <div class="teacher-cover">
-            <div class="teacher-avatar teacher-avatar-xl">{{ teacher.initials }}</div>
-            <div>
+        <div class="teacher-cover teacher-public-header">
+            {% include 'components/_teacher_avatar.html.twig' with {
+                name: teacher.name,
+                initials: teacher.initials,
+                photoUrl: teacher.photoUrl|default(null),
+                tone: teacher.avatarTone|default(null),
+                seed: teacher.id|default(teacher.name),
+                size: 'xl',
+                extraClass: 'teacher-cover-avatar',
+            } only %}
+            <div class="teacher-cover-copy">
                 <p class="eyebrow">Meet the teacher</p>
-                <h1>{{ teacher.name }}</h1>
-                <p>{{ teacher.level }} · {{ teacher.field }}</p>
-                <div class="teacher-meta">
-                    <span>★ {{ teacher.rating }} teacher rating</span>
-                    <span>{{ courses|length }} courses</span>
-                    <span>{{ teacher.university }}</span>
+                <div class="teacher-card-head">
+                    <h1>{{ teacher.name }}</h1>
+                    {% if teacher.isVerified|default(false) %}
+                        {% include 'components/_status_badge.html.twig' with {status: teacher.verificationStatus} only %}
+                    {% endif %}
+                </div>
+                <p class="teacher-cover-subtitle">
+                    {{ teacher.level }} · {{ teacher.field }}
+                    {%- if teacher.studyYear %} (Year {{ teacher.studyYear }}){% endif -%}
+                </p>
+                <div class="teacher-meta teacher-meta-pills">
+                    <span>
+                        {% if teacher.rating is not null %}
+                            ★ {{ teacher.rating|number_format(1) }} rating ({{ teacher.reviewsCount|default(0) }})
+                        {% else %}
+                            ★ No reviews yet
+                        {% endif %}
+                    </span>
+                    <span>▤ {{ teacher.publishedCourseCount|default(courses|length) }} {{ (teacher.publishedCourseCount|default(courses|length)) == 1 ? 'published course' : 'published courses' }}</span>
+                    <span>♧ {{ teacher.studentCount|default(0) }} {{ (teacher.studentCount|default(0)) == 1 ? 'student' : 'students' }}</span>
+                    <span>◎ {{ teacher.university }}</span>
                 </div>
             </div>
         </div>
@@ -30,15 +53,24 @@
             <div class="section-heading">
                 <div>
                     <p class="eyebrow">Learn from {{ teacher.name|split(' ')[0] }}</p>
-                    <h2>Courses by this teacher</h2>
+                    <h2>Published courses by this teacher</h2>
                 </div>
-                <span class="muted">{{ courses|length }} courses</span>
+                <span class="muted">{{ courses|length }} {{ courses|length == 1 ? 'course' : 'courses' }}</span>
             </div>
-            <div class="course-grid">
-                {% for course in courses %}
-                    {% include 'components/_course_card.html.twig' with {course: course} %}
-                {% endfor %}
-            </div>
+
+            {% if courses is not empty %}
+                <div class="course-grid">
+                    {% for course in courses %}
+                        {% include 'components/_course_card.html.twig' with {course: course} %}
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state compact">
+                    <span>▤</span>
+                    <h2>No published courses yet</h2>
+                    <p>{{ teacher.name }} does not have any published courses yet.</p>
+                </div>
+            {% endif %}
         </section>
     </main>
 
