@@ -7,6 +7,8 @@ use App\Entity\TeacherProfile;
 use App\Enum\CourseStatus;
 use App\Enum\VerificationStatus;
 use App\Repository\CourseRepository;
+use App\Repository\EnrollmentRepository;
+use App\Repository\ReviewRepository;
 use App\Repository\CourseSectionRepository;
 use App\Repository\LessonRepository;
 use App\Repository\TeacherProfileRepository;
@@ -29,6 +31,8 @@ final readonly class TeacherStatsProvider
         private CurriculumManager $curriculumManager,
         private TeacherProfileManager $profileManager,
         private UrlGeneratorInterface $urlGenerator,
+        private EnrollmentRepository $enrollments,
+        private ReviewRepository $reviews,
     ) {}
 
     public function getTeacherName(TeacherProfile $teacher): string
@@ -144,8 +148,7 @@ final readonly class TeacherStatsProvider
 
     public function getStudentCountForTeacher(TeacherProfile $teacher): ?int
     {
-        // PLACEHOLDER: Query EnrollmentRepository once the Enrollment entity exists.
-        return null;
+                return $this->enrollments->countForTeacher($teacher);
     }
 
     public function getMonthlyRevenueMinorForTeacher(TeacherProfile $teacher): ?int
@@ -157,13 +160,13 @@ final readonly class TeacherStatsProvider
     public function getAverageRatingForTeacher(TeacherProfile $teacher): ?float
     {
         // PLACEHOLDER: Aggregate ReviewRepository ratings across teacher courses once Review exists.
-        return null;
+                return $this->reviews->getRatingSummaryForTeacher($teacher)['average'];
     }
 
     public function getReviewCountForTeacher(TeacherProfile $teacher): int
     {
         // PLACEHOLDER: Count ReviewRepository entries across teacher courses once Review exists.
-        return 0;
+                return $this->reviews->getRatingSummaryForTeacher($teacher)['count'];
     }
 
     /**
@@ -299,6 +302,7 @@ final readonly class TeacherStatsProvider
         }
 
         $priceMinor = $course->getPriceMinor() ?? 0;
+                $ratingSummary = $this->reviews->getRatingSummaryForCourse($course);
         $currency = $course->getCurrency() ?? 'TND';
         $divisor = $currency === 'TND' ? 1000 : 100;
         $subject = $course->getSubject();
@@ -331,8 +335,8 @@ final readonly class TeacherStatsProvider
             'currency' => $currency,
             'priceFormatted' => $this->formatPriceMinor($priceMinor, $currency),
             // PLACEHOLDER: Review entity is not implemented yet.
-            'rating' => null,
-            'reviews' => 0,
+            'rating' => $ratingSummary['average'],
+            'reviews' => $ratingSummary['count'],
             'duration' => $this->curriculumManager->formatDuration($course->getTotalDurationSeconds()),
             'lessonCount' => $lessonCount,
             'sectionCount' => count($activeSections),

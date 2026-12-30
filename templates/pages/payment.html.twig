@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Payment status — MAAK{% endblock %}
+{% block title %}Payment — MAAK{% endblock %}
 
 {% block body %}
     <div class="auth-shell">
@@ -9,24 +9,14 @@
         </a>
 
         <div class="auth-card payment-result">
-            <span class="payment-icon {{ purchase.status in ['FAILED', 'CANCELLED'] ? 'payment-icon-failed' : '' }}">
-                {{ purchase.status == 'PAID' ? '✓' : (purchase.status in ['FAILED', 'CANCELLED'] ? '!' : '◷') }}
-            </span>
+            {% include 'components/_flash.html.twig' %}
 
-            <p class="eyebrow">Payment status</p>
-            <h1>
-                {% if purchase.status == 'PAID' %}
-                    Payment confirmed
-                {% elseif purchase.status == 'FAILED' %}
-                    Payment failed
-                {% elseif purchase.status == 'CANCELLED' %}
-                    Payment cancelled
-                {% else %}
-                    Awaiting payment confirmation
-                {% endif %}
-            </h1>
+            <span class="payment-icon">◷</span>
+
+            <p class="eyebrow">Payment</p>
+            <h1>Awaiting payment confirmation</h1>
             <p class="auth-intro">
-                This is a simulated payment step before redirecting to the payment gateway result.
+                This is a simulated payment step. Choose an outcome to test the full purchase flow.
             </p>
 
             <div class="payment-summary-box">
@@ -48,17 +38,15 @@
                 </div>
             </div>
 
-            <div class="payment-actions">
-                <a href="{{ path('app_payment_success', {courseId: course.id}) }}" class="button button-primary button-full">
+            <form class="payment-actions" method="post" action="{{ path('app_payment_process', {courseId: course.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('payment_' ~ course.id) }}">
+                <button class="button button-primary button-full" type="submit" name="outcome" value="success">
                     Simulate payment success →
-                </a>
-                <a href="{{ path('app_payment_failed', {courseId: course.id}) }}" class="button button-outline button-full">
+                </button>
+                <button class="button button-outline button-full" type="submit" name="outcome" value="failed">
                     Simulate payment failed
-                </a>
-                <a href="{{ path('app_payment_status', {courseId: course.id, status: 'CANCELLED'}) }}" class="button button-ghost button-full">
-                    Preview cancelled status
-                </a>
-            </div>
+                </button>
+            </form>
 
             <p class="auth-switch">
                 <a href="{{ path('app_checkout', {courseId: course.id}) }}">← Back to checkout</a>

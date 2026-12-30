@@ -12,12 +12,7 @@
             </div>
         </div>
 
-        <div class="flash-message flash-info" role="status" style="margin-bottom: 20px;">
-            <span class="flash-icon" aria-hidden="true">i</span>
-            <div class="flash-text">
-                <strong>Phase 3 placeholder:</strong> Orders and revenue below use session preview data until the <code>Purchase</code> entity and payment gateway are connected in Phase 3.
-            </div>
-        </div>
+       
 
         <div class="panel-card">
             <form class="admin-filter-bar" method="get" action="{{ path('app_admin_orders_payments') }}">
@@ -25,7 +20,7 @@
                     <span class="sr-only">Filter by status</span>
                     <select name="status">
                         <option value="">All statuses</option>
-                        {% for statusOption in ['PAID', 'PENDING', 'FAILED', 'CANCELLED', 'REFUNDED'] %}
+                        {% for statusOption in ['PAID', 'PENDING', 'FAILED', 'REFUNDED'] %}
                             <option value="{{ statusOption }}" {% if selectedStatus == statusOption %}selected{% endif %}>
                                 {{ statusOption|replace({'_': ' '})|lower|capitalize }}
                             </option>

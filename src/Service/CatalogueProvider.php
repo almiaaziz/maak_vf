@@ -3,12 +3,14 @@
 namespace App\Service;
 
 use App\Entity\Course;
+use App\Entity\Review;
 use App\Entity\SchoolLevel;
 use App\Entity\Subject;
 use App\Entity\TeacherProfile;
 use App\Repository\CourseRepository;
 use App\Repository\LessonRepository;
 use App\Repository\ParentProfileRepository;
+use App\Repository\ReviewRepository;
 use App\Repository\SchoolLevelRepository;
 use App\Repository\SubjectRepository;
 use App\Repository\TeacherProfileRepository;
@@ -26,6 +28,7 @@ final readonly class CatalogueProvider
         private LessonRepository $lessons,
         private TeacherProfileRepository $teachers,
         private ParentProfileRepository $parents,
+        private ReviewRepository $reviews,
         private SubjectRepository $subjects,
         private SchoolLevelRepository $schoolLevels,
         private TeacherStatsProvider $statsProvider,
@@ -171,7 +174,21 @@ final readonly class CatalogueProvider
             'course' => $this->statsProvider->formatPublicCourse($course, includeCurriculum: true),
             'teacher' => $teacherData,
             // PLACEHOLDER: Query ReviewRepository once the Review entity exists.
-            'courseReviews' => [],
+            'courseReviews' => array_map(
+                static function (Review $review): array {
+                    $parent = $review->getParent();
+                    $lastName = trim((string) $parent?->getLastName());
+
+                    return [
+                        'rating' => $review->getRating(),
+                        'comment' => $review->getComment(),
+                        'createdAt' => $review->getCreatedAt()->format('Y-m-d'),
+                        'author' => trim((string) $parent?->getFirstName().' '.($lastName !== '' ? mb_substr($lastName, 0, 1).'.' : '')),
+                        'role' => 'Parent',
+                    ];
+                },
+                $this->reviews->findApprovedByCourse($course),
+            ),
         ];
     }
 
@@ -197,89 +214,76 @@ final readonly class CatalogueProvider
         ?string $priceFilter = null,
         string $sort = 'popular',
     ): array {
-        $published = $this->courses->findPublishedByVerifiedTeachers();
-        $cleanQuery = trim((string) $query);
+        $subjectId = null;
         $cleanSubject = trim((string) $subject);
-        $cleanLevel = trim((string) $level);
-
-        $filtered = [];
-        foreach ($published as $course) {
-            if ($cleanSubject !== '') {
-                $courseSubjectName = (string) ($course->getSubject()?->getName() ?? '');
-                if ($courseSubjectName === '' || strcasecmp($courseSubjectName, $cleanSubject) !== 0) {
-                    continue;
-                }
+        if ($cleanSubject !== '') {
+            $subjectId = $this->findSubjectId($cleanSubject);
+            if ($subjectId === null) {
+                // Unknown subject: show nothing instead of silently ignoring the filter.
+                return [];
             }
-
-            if ($cleanLevel !== '') {
-                $levelMatched = false;
-                foreach ($course->getLevels() as $courseLevel) {
-                    if (
-                        strcasecmp((string) $courseLevel->getName(), $cleanLevel) === 0
-                        || strcasecmp((string) $courseLevel->getCode(), $cleanLevel) === 0
-                        || strcasecmp($courseLevel->getCycle()->value, $cleanLevel) === 0
-                        || strcasecmp($courseLevel->getCycle()->label(), $cleanLevel) === 0
-                    ) {
-                        $levelMatched = true;
-                        break;
-                    }
-                }
-                if (!$levelMatched) {
-                    continue;
-                }
-            }
-
-            if ($language && $course->getLanguage() !== $language) {
-                continue;
-            }
-
-            if ($cleanQuery !== '') {
-                $teacher = $course->getTeacher();
-                $levelNames = [];
-                foreach ($course->getLevels() as $courseLevel) {
-                    $levelNames[] = (string) $courseLevel->getName();
-                }
-
-                $haystack = implode(' ', [
-                    (string) $course->getTitle(),
-                    (string) $course->getShortDescription(),
-                    (string) $course->getDescription(),
-                    (string) $course->getLanguage(),
-                    (string) ($course->getSubject()?->getName() ?? ''),
-                    implode(' ', $levelNames),
-                    $teacher instanceof TeacherProfile ? $this->statsProvider->getTeacherName($teacher) : '',
-                    $teacher instanceof TeacherProfile ? (string) $teacher->getFieldOfStudy() : '',
-                ]);
-                if (stripos($haystack, $cleanQuery) === false) {
-                    continue;
-                }
-            }
-
-            $priceMajor = ($course->getPriceMinor() ?? 0) / (($course->getCurrency() ?? 'TND') === 'TND' ? 1000 : 100);
-            if ($priceFilter === 'free' && $priceMajor > 0.0) {
-                continue;
-            }
-            if ($priceFilter === 'under20' && $priceMajor > 20.0) {
-                continue;
-            }
-            if ($priceFilter === '20to50' && ($priceMajor < 20.0 || $priceMajor > 50.0)) {
-                continue;
-            }
-            if ($priceFilter === 'over50' && $priceMajor < 50.0) {
-                continue;
-            }
-
-            $filtered[] = $this->statsProvider->formatPublicCourse($course);
         }
 
-        usort($filtered, static function (array $a, array $b) use ($sort): int {
-            return match ($sort) {
-                'rating' => (($b['rating'] ?? -1) <=> ($a['rating'] ?? -1)) ?: ($b['id'] <=> $a['id']),
-                'price_asc' => ($a['priceMinor'] <=> $b['priceMinor']) ?: ($b['id'] <=> $a['id']),
-                default => ($b['publishedTimestamp'] <=> $a['publishedTimestamp']) ?: ($b['id'] <=> $a['id']),
-            };
-        });
+        $levelIds = [];
+        $cleanLevel = trim((string) $level);
+        if ($cleanLevel !== '') {
+            $levelIds = $this->findLevelIds($cleanLevel);
+            if ($levelIds === []) {
+                return [];
+            }
+        }
 
-        return $filtered;
+        $cleanLanguage = trim((string) $language);
+        $cleanPrice = trim((string) $priceFilter);
+
+        $courses = $this->courses->searchPublished(
+            query: $query,
+            subjectId: $subjectId,
+            levelIds: $levelIds,
+            language: $cleanLanguage !== '' ? $cleanLanguage : null,
+            priceFilter: $cleanPrice !== '' ? $cleanPrice : null,
+            sort: $sort,
+        );
+
+        return array_values(array_map(
+            fn (Course $course): array => $this->statsProvider->formatPublicCourse($course),
+            $courses,
+        ));
+    }
+
+    private function findSubjectId(string $name): ?int
+    {
+        foreach ($this->subjects->findAllOrdered() as $subject) {
+            if (strcasecmp((string) $subject->getName(), $name) === 0) {
+                return $subject->getId();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A level can be given by name, code, cycle value or cycle label.
+     *
+     * @return list<int>
+     */
+    private function findLevelIds(string $value): array
+    {
+        $ids = [];
+        foreach ($this->schoolLevels->findAllOrdered() as $schoolLevel) {
+            if (
+                strcasecmp((string) $schoolLevel->getName(), $value) === 0
+                || strcasecmp((string) $schoolLevel->getCode(), $value) === 0
+                || strcasecmp($schoolLevel->getCycle()->value, $value) === 0
+                || strcasecmp($schoolLevel->getCycle()->label(), $value) === 0
+            ) {
+                $id = $schoolLevel->getId();
+                if ($id !== null) {
+                    $ids[] = $id;
+                }
+            }
+        }
+
+        return $ids;
     }
 }

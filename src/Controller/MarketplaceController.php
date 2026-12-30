@@ -3,6 +3,14 @@
 namespace App\Controller;
 
 use App\Service\CatalogueProvider;
+use App\Entity\Course;
+use App\Entity\ParentProfile;
+use App\Entity\User;
+use App\Enum\UserRole;
+use App\Repository\CourseRepository;
+use App\Repository\EnrollmentRepository;
+use App\Repository\ParentProfileRepository;
+use App\Repository\ReviewRepository;
 use App\Service\MarketplaceCatalog;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -22,7 +30,7 @@ final class MarketplaceController extends AbstractController
         $query = trim((string) $request->query->get('q'));
         $price = $request->query->get('price');
         $sort = (string) $request->query->get('sort', 'popular');
-        if (!in_array($sort, ['popular', 'rating', 'price_asc'], true)) {
+        if (!in_array($sort, ['popular', 'rating', 'price_asc', 'price_desc', 'newest'], true)) {
             $sort = 'popular';
         }
 
@@ -51,8 +59,14 @@ final class MarketplaceController extends AbstractController
     }
 
     #[Route('/courses/{id}', name: 'app_course_show', methods: ['GET'])]
-    public function course(string $id, CatalogueProvider $catalogueProvider): Response
-    {
+    public function course(
+        string $id,
+        CatalogueProvider $catalogueProvider,
+        CourseRepository $courses,
+        ParentProfileRepository $parents,
+        EnrollmentRepository $enrollments,
+        ReviewRepository $reviews,
+    ): Response {
         if (!ctype_digit($id)) {
             throw $this->createNotFoundException('Course not found.');
         }
@@ -62,56 +76,29 @@ final class MarketplaceController extends AbstractController
             throw $this->createNotFoundException('Course not found.');
         }
 
+        // Does the logged-in parent already own this course, and did they review it?
+        $owned = false;
+        $reviewed = false;
+        $user = $this->getUser();
+        if ($user instanceof User && $this->isGranted(UserRole::ROLE_PARENT->value)) {
+            $parent = $parents->findOneBy(['user' => $user]);
+            $course = $courses->find((int) $id);
+            if ($parent instanceof ParentProfile && $course instanceof Course) {
+                $owned = $enrollments->isEnrolled($parent, $course);
+                $reviewed = $owned && $reviews->findOneByParentAndCourse($parent, $course) !== null;
+            }
+        }
+
         return $this->render('catalogue/show.html.twig', [
             'course' => $detail['course'],
             'teacher' => $detail['teacher'],
             'courseReviews' => $detail['courseReviews'],
+            'owned' => $owned,
+            'reviewed' => $reviewed,
         ]);
     }
 
-    #[Route('/courses/{id}/review', name: 'app_course_review', methods: ['GET', 'POST'])]
-    public function review(string $id, Request $request, MarketplaceCatalog $catalog): Response
-    {
-        $course = $this->findCourse($id, $catalog);
-        $errors = [];
-        $formData = [
-            'rating' => 0,
-            'comment' => '',
-        ];
 
-        if ($request->isMethod('POST')) {
-            if (!$this->isCsrfTokenValid('course_review_'.$id, $request->request->getString('_token'))) {
-                throw $this->createAccessDeniedException('Invalid CSRF token.');
-            }
-
-            $rating = $request->request->getInt('rating', 0);
-            $comment = trim($request->request->getString('comment'));
-            $formData = [
-                'rating' => $rating,
-                'comment' => $comment,
-            ];
-
-            if ($rating < 1 || $rating > 5) {
-                $errors['rating'] = 'Please select a rating between 1 and 5 stars.';
-            }
-
-            if (mb_strlen($comment) > 1000) {
-                $errors['comment'] = 'Your review comment must be 1000 characters or fewer.';
-            }
-
-            if ($errors === []) {
-                $this->addFlash('success', 'Thank you! Your review has been submitted.');
-
-                return $this->redirectToRoute('app_course_show', ['id' => $course['id']]);
-            }
-        }
-
-        return $this->render('catalogue/review.html.twig', [
-            'course' => $course,
-            'formData' => $formData,
-            'errors' => $errors,
-        ]);
-    }
 
     #[Route('/teachers/{id}', name: 'app_teacher_public', methods: ['GET'])]
     public function teacher(string $id, CatalogueProvider $catalogueProvider): Response
@@ -137,63 +124,7 @@ final class MarketplaceController extends AbstractController
         return $this->render('pages/about.html.twig');
     }
 
-    #[Route('/checkout/{courseId}', name: 'app_checkout', methods: ['GET', 'POST'])]
-    public function checkout(string $courseId, MarketplaceCatalog $catalog): Response
-    {
-        $course = $this->findCourse($courseId, $catalog);
-        $purchase = $this->buildSamplePurchase($course, 'PENDING');
 
-        return $this->render('pages/checkout.html.twig', [
-            'course' => $course,
-            'purchase' => $purchase,
-        ]);
-    }
-
-    #[Route('/payment/{courseId}', name: 'app_payment_status', methods: ['GET', 'POST'])]
-    public function payment(string $courseId, Request $request, MarketplaceCatalog $catalog): Response
-    {
-        if ($request->isMethod('POST') && !$this->isCsrfTokenValid('checkout', $request->request->getString('_token'))) {
-            throw $this->createAccessDeniedException('Invalid checkout token.');
-        }
-
-        $course = $this->findCourse($courseId, $catalog);
-        $status = strtoupper((string) $request->query->get('status', 'PENDING'));
-        if (!in_array($status, ['PENDING', 'PAID', 'FAILED', 'CANCELLED'], true)) {
-            $status = 'PENDING';
-        }
-
-        return $this->render('pages/payment.html.twig', [
-            'course' => $course,
-            'courseId' => $courseId,
-            'purchase' => $this->buildSamplePurchase($course, $status),
-        ]);
-    }
-
-    #[Route('/payment/{courseId}/success', name: 'app_payment_success', methods: ['GET'])]
-    public function paymentSuccess(string $courseId, MarketplaceCatalog $catalog): Response
-    {
-        $course = $this->findCourse($courseId, $catalog);
-
-        return $this->render('pages/payment_success.html.twig', [
-            'course' => $course,
-            'purchase' => $this->buildSamplePurchase($course, 'PAID'),
-        ]);
-    }
-
-    #[Route('/payment/{courseId}/failed', name: 'app_payment_failed', methods: ['GET'])]
-    public function paymentFailed(string $courseId, Request $request, MarketplaceCatalog $catalog): Response
-    {
-        $course = $this->findCourse($courseId, $catalog);
-        $status = strtoupper((string) $request->query->get('status', 'FAILED'));
-        if (!in_array($status, ['FAILED', 'CANCELLED'], true)) {
-            $status = 'FAILED';
-        }
-
-        return $this->render('pages/payment_failed.html.twig', [
-            'course' => $course,
-            'purchase' => $this->buildSamplePurchase($course, $status),
-        ]);
-    }
 
     #[Route('/learn', name: 'app_who_is_learning', methods: ['GET'])]
     public function whoIsLearning(Request $request): Response

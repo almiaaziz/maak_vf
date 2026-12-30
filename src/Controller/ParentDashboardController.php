@@ -4,11 +4,12 @@ namespace App\Controller;
 
 use App\Entity\ParentProfile;
 use App\Entity\User;
-use App\Repository\ParentProfileRepository;
-use App\Service\MarketplaceCatalog;
 use App\Enum\UserRole;
+use App\Repository\EnrollmentRepository;
+use App\Repository\OrderRepository;
+use App\Repository\ParentProfileRepository;
+use App\Service\TeacherStatsProvider;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -19,7 +20,9 @@ final class ParentDashboardController extends AbstractController
 {
     public function __construct(
         private readonly ParentProfileRepository $profiles,
-        private readonly MarketplaceCatalog $catalog,
+        private readonly EnrollmentRepository $enrollments,
+        private readonly OrderRepository $orders,
+        private readonly TeacherStatsProvider $statsProvider,
     ) {}
 
     #[Route('/dashboard', name: 'dashboard', methods: ['GET'])]
@@ -53,10 +56,30 @@ final class ParentDashboardController extends AbstractController
             ? trim(($profile->getFirstName() ?? '').' '.($profile->getLastName() ?? ''))
             : '';
 
-        $courses = array_values(array_filter(
-            $this->catalog->all(),
-            static fn (array $course): bool => ($course['id'] ?? null) === 'english-everyday',
-        ));
+        // Courses the family has bought (one Enrollment per paid course).
+        $courses = [];
+        $orderRows = [];
+        if ($profile instanceof ParentProfile) {
+            foreach ($this->enrollments->findForParent($profile) as $enrollment) {
+                $course = $enrollment->getCourse();
+                if ($course !== null) {
+                    $courses[] = $this->statsProvider->formatPublicCourse($course);
+                }
+            }
+
+            foreach ($this->orders->findForParent($profile) as $order) {
+                $item = $order->getItems()->first();
+                $orderRows[] = [
+                    'reference' => $order->getReference(),
+                    'courseTitle' => $item ? $item->getCourseTitle() : '',
+                    'courseId' => $item ? $item->getCourse()?->getId() : null,
+                    'amount' => $order->getAmountFormatted(),
+                    'currency' => $order->getCurrency(),
+                    'status' => $order->getStatus()->value,
+                    'date' => $order->getCreatedAt(),
+                ];
+            }
+        }
 
         return $this->render('dashboard/parent/index.html.twig', [
             'section' => $section,
@@ -65,6 +88,7 @@ final class ParentDashboardController extends AbstractController
             'displayName' => $name !== '' ? $name : $user->getUserIdentifier(),
             'initial' => strtoupper(substr($name !== '' ? $name : $user->getUserIdentifier(), 0, 1)),
             'courses' => $courses,
+            'orders' => $orderRows,
             ...$extra,
         ]);
     }

@@ -1,0 +1,119 @@
+{% extends 'dashboard/admin/_layout.html.twig' %}
+
+{% block dashboard_content %}
+    <div data-controller="confirm-modal">
+        {% include 'components/_flash.html.twig' %}
+
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow">Moderation</p>
+                <h1>Reviews</h1>
+                <p>Approve or reject parent reviews. Only approved reviews are shown on the public course page.</p>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <form class="admin-filter-bar" method="get" action="{{ path('app_admin_reviews') }}">
+                <label class="admin-filter-select">
+                    <span class="sr-only">Filter by status</span>
+                    <select name="status">
+                        {% for option, label in {'PENDING': 'Pending', 'APPROVED': 'Approved', 'REJECTED': 'Rejected', 'ALL': 'All'} %}
+                            <option value="{{ option }}" {% if selectedStatus == option %}selected{% endif %}>
+                                {{ label }} ({{ counts[option] }})
+                            </option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <button type="submit" class="button button-primary">Filter</button>
+            </form>
+
+            {% if reviews is not empty %}
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Course</th>
+                                <th>Parent</th>
+                                <th>Rating</th>
+                                <th>Comment</th>
+                                <th>Status</th>
+                                <th class="text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for review in reviews %}
+                                <tr>
+                                    <td>{{ review.createdAt|date('M j, Y') }}</td>
+                                    <td>
+                                        {% if review.courseId %}
+                                            <a href="{{ path('app_course_show', {id: review.courseId}) }}">{{ review.courseTitle }}</a>
+                                        {% else %}
+                                            {{ review.courseTitle }}
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="teacher-course-cell">
+                                            <strong>{{ review.parentName }}</strong>
+                                            <small>{{ review.parentEmail }}</small>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span aria-label="{{ review.rating }} out of 5 stars">
+                                            {% for star in 1..5 %}{{ star <= review.rating ? '★' : '☆' }}{% endfor %}
+                                        </span>
+                                    </td>
+                                    <td>{{ review.comment|default('—') }}</td>
+                                    <td>
+                                        {% include 'components/_status_badge.html.twig' with {status: review.status} only %}
+                                    </td>
+                                    <td class="text-right">
+                                        {% if review.status != 'APPROVED' %}
+                                            <form method="post" action="{{ path('app_admin_reviews_moderate', {id: review.id, decision: 'approve'}) }}" style="display: inline;">
+                                                <input type="hidden" name="_token" value="{{ csrf_token('admin_review_' ~ review.id) }}">
+                                                <input type="hidden" name="_status" value="{{ selectedStatus }}">
+                                                <button type="submit" class="button button-sm button-primary">Approve</button>
+                                            </form>
+                                        {% endif %}
+                                        {% if review.status != 'REJECTED' %}
+                                            <form
+                                                method="post"
+                                                action="{{ path('app_admin_reviews_moderate', {id: review.id, decision: 'reject'}) }}"
+                                                style="display: inline;"
+                                                data-action="submit->confirm-modal#confirm"
+                                                data-confirm-title="Reject this review?"
+                                                data-confirm-message="The review by {{ review.parentName }} will stay hidden from the course page."
+                                                data-confirm-label="Reject"
+                                                data-confirm-variant="danger"
+                                            >
+                                                <input type="hidden" name="_token" value="{{ csrf_token('admin_review_' ~ review.id) }}">
+                                                <input type="hidden" name="_status" value="{{ selectedStatus }}">
+                                                <button type="submit" class="button button-sm button-danger-outline">Reject</button>
+                                            </form>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state compact">
+                    <span>★</span>
+                    <h2>No reviews here</h2>
+                    <p>No reviews match the selected status.</p>
+                    <a class="button button-outline" href="{{ path('app_admin_reviews', {status: 'ALL'}) }}">Show all reviews</a>
+                </div>
+            {% endif %}
+        </div>
+
+        <dialog class="confirm-dialog" data-confirm-modal-target="dialog" aria-labelledby="confirm-dialog-title">
+            <h2 id="confirm-dialog-title" data-confirm-modal-target="title">Confirm action</h2>
+            <p data-confirm-modal-target="message">Are you sure?</p>
+            <div class="confirm-dialog-actions">
+                <button type="button" class="button button-outline" data-action="click->confirm-modal#cancel">Cancel</button>
+                <button type="button" class="button button-primary" data-confirm-modal-target="confirmButton" data-action="click->confirm-modal#proceed">Confirm</button>
+            </div>
+        </dialog>
+    </div>
+{% endblock %}

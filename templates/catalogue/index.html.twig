@@ -51,6 +51,8 @@
                                 <option value="popular" {% if selectedSort == 'popular' %}selected{% endif %}>Most popular</option>
                                 <option value="rating" {% if selectedSort == 'rating' %}selected{% endif %}>Highest rated</option>
                                 <option value="price_asc" {% if selectedSort == 'price_asc' %}selected{% endif %}>Price low to high</option>
+                                <option value="price_desc" {% if selectedSort == 'price_desc' %}selected{% endif %}>Price high to low</option>
+                                <option value="newest" {% if selectedSort == 'newest' %}selected{% endif %}>Newest first</option>
                             </select>
                         </label>
                     </fieldset>
