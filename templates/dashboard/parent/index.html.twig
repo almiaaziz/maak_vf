@@ -53,7 +53,7 @@
                         <strong>{{ course.title }}</strong>
                         <small>{{ course.subject }}</small>
                     </div>
-                    <a href="{{ path('app_learn', {courseId:course.id}) }}">Continue →</a>
+                    <a href="{{ path('app_course_show', {id:course.id}) }}">Continue →</a>
                 </div>
             {% else %}
                 <p>No purchased courses yet.</p>
@@ -86,6 +86,59 @@
             </div>
         </div>
 
+        {% elseif section == 'orders' %}
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow">Parent workspace</p>
+                <h1>Orders &amp; Payments</h1>
+                <p>Your purchases and their payment status.</p>
+            </div>
+            <a class="button button-primary" href="{{ path('app_courses') }}">Explore courses</a>
+        </div>
+
+        <div class="panel-card">
+            {% if orders is not empty %}
+                <table style="width: 100%; text-align: left; border-collapse: collapse;">
+                    <thead>
+                        <tr>
+                            <th style="padding: 0.5rem;">Reference</th>
+                            <th style="padding: 0.5rem;">Course</th>
+                            <th style="padding: 0.5rem;">Amount</th>
+                            <th style="padding: 0.5rem;">Date</th>
+                            <th style="padding: 0.5rem;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for order in orders %}
+                            <tr>
+                                <td style="padding: 0.5rem;"><strong>{{ order.reference }}</strong></td>
+                                <td style="padding: 0.5rem;">
+                                    {% if order.courseId %}
+                                        <a href="{{ path('app_course_show', {id: order.courseId}) }}">{{ order.courseTitle }}</a>
+                                    {% else %}
+                                        {{ order.courseTitle }}
+                                    {% endif %}
+                                </td>
+                                <td style="padding: 0.5rem;">{{ order.amount }} {{ order.currency }}</td>
+                                <td style="padding: 0.5rem;">{{ order.date|date('M j, Y') }}</td>
+                                <td style="padding: 0.5rem;">
+                                    {% include 'components/_status_badge.html.twig' with {status: order.status} only %}
+                                    {% if order.status == 'FAILED' and order.courseId %}
+                                        <a href="{{ path('app_checkout', {courseId: order.courseId}) }}">Try again</a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <div class="empty-state compact">
+                    <h2>No orders yet</h2>
+                    <p>When you buy a course, your order and payment status will appear here.</p>
+                </div>
+            {% endif %}
+        </div>
+    
     {% elseif section == 'courses' %}
         <div class="dashboard-heading">
             <div>
@@ -104,7 +157,7 @@
                         <strong>{{ course.title }}</strong>
                         <small>{{ course.subject }}</small>
                     </div>
-                    <a href="{{ path('app_learn', {courseId:course.id}) }}">Continue learning →</a>
+                    <a href="{{ path('app_course_show', {id:course.id}) }}">Continue learning →</a>
                 </div>
             {% else %}
                 <p>You haven’t purchased any courses yet.</p>
