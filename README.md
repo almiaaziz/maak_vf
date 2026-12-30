@@ -290,3 +290,28 @@ php bin/console lint:container
 5. **Use a fresh development database for initial setup.** Do not drop tables to resolve migration errors without first checking the schema and Doctrine migration history.
 6. **Production hardening is still required.** Configure production secrets and mail transport, review account lifecycle and authorization rules, enable appropriate MFA for administrators, and complete automated tests before deployment.
 The project is currently marked as `proprietary` in `composer.json`. Do not assume that it is open-source or redistribute it under another license without the project owner's permission.
+
+
+
+## Phase 3: catalogue, orders, payments, enrollments and reviews
+## What's included
+- New entities: Order, OrderItem, Enrollment, Review (+ migration, 4 tables)
+- Order statuses PENDING / PAID / FAILED / REFUNDED
+- CheckoutService and a simulated payment gateway
+- Real checkout, payment and review routes (PurchaseController, parents only)
+- Catalogue search, filters (subject, level, language, price) and sorting done in SQL
+- Course page: real ratings, approved reviews only, "You own this course" / "Write a review"
+- CourseResourceVoter: free previews for everyone, all lessons for enrolled parents
+- Parent dashboard: My Courses and Orders now use real data
+- Admin Orders page uses the real order table, with refunds (access is removed)
+- 8 tests for the checkout service
+
+## After merging
+Run on both databases:
+php bin/console doctrine:migrations:migrate
+php bin/console doctrine:migrations:migrate --env=test --no-interaction
+
+## Notes for the team
+- Admin Reviews page is not built yet: Review has approve()/reject() and ReviewRepository::findForModeration().
+- Phase 4: Enrollment has no link to Student yet. The "Start learning" button was removed from the payment success page until /learn uses real courses.
+- I changed the app_course_show route in MarketplaceController. Phase 4 also edits this file: possible merge conflict.
