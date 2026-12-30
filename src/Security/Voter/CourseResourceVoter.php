@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 namespace App\Security\Voter;
 
+use App\Entity\Course;
 use App\Entity\CourseResource;
+use App\Entity\ParentProfile;
 use App\Entity\TeacherProfile;
 use App\Entity\User;
+use App\Enum\CourseStatus;
 use App\Enum\UserRole;
+use App\Enum\VerificationStatus;
+use App\Repository\EnrollmentRepository;
+use App\Repository\ParentProfileRepository;
 use App\Repository\TeacherProfileRepository;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
@@ -16,12 +22,13 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 /**
  * Controls access to uploaded lesson resources stored outside public/.
  *
- * Currently allows:
+ * Allows:
+ * - Anyone (even anonymous) for free-preview lessons of PUBLISHED courses by VERIFIED teachers
  * - ROLE_ADMIN (moderation and platform support)
  * - Owner teacher of the lesson's course
+ * - A parent who has an Enrollment on the course (they bought it)
  *
- * Phase 3 will extend this voter to allow enrolled students and free-preview
- * lessons on published courses from verified teachers.
+ * Phase 4 will extend this for students (children) once the Student entity exists.
  *
  * @extends Voter<string, CourseResource>
  */
@@ -31,6 +38,8 @@ final class CourseResourceVoter extends Voter
 
     public function __construct(
         private readonly TeacherProfileRepository $teacherProfiles,
+        private readonly ParentProfileRepository $parentProfiles,
+        private readonly EnrollmentRepository $enrollments,
     ) {}
 
     public function supportsAttribute(string $attribute): bool
@@ -70,6 +79,11 @@ final class CourseResourceVoter extends Voter
             return false;
         }
 
+        // Free preview: open to everybody, logged in or not.
+        if ($lesson->isFreePreview() && $this->isPubliclyAvailable($course)) {
+            return true;
+        }
+
         $user = $token->getUser();
         if ($user instanceof User) {
             $roles = $user->getRoles();
@@ -88,13 +102,24 @@ final class CourseResourceVoter extends Voter
                     return true;
                 }
             }
-        }
 
-        // Phase 3 extension point: allow free-preview lessons on PUBLISHED courses
-        // from VERIFIED teachers, and allow enrolled students with an active Enrollment.
+            if (!$course->isDeleted() && in_array(UserRole::ROLE_PARENT->value, $roles, true)) {
+                $parent = $this->parentProfiles->findOneBy(['user' => $user]);
+                if ($parent instanceof ParentProfile && $this->enrollments->isEnrolled($parent, $course)) {
+                    return true;
+                }
+            }
+        }
 
         $vote?->addReason('You are not authorized to access this lesson resource.');
 
         return false;
+    }
+
+    private function isPubliclyAvailable(Course $course): bool
+    {
+        return !$course->isDeleted()
+            && $course->getStatus() === CourseStatus::PUBLISHED
+            && $course->getTeacher()?->getVerificationStatus() === VerificationStatus::VERIFIED->value;
     }
 }
