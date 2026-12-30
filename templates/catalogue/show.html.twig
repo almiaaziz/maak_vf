@@ -31,7 +31,7 @@
                     <div class="detail-rating">
                         {% if course.rating is not null %}
                             <strong>★ {{ course.rating|number_format(1) }}</strong>
-                            <span>{{ course.reviews|default(0) }} reviews</span>
+                            <span>{{ course.reviews|default(0) }} {{ course.reviews|default(0) == 1 ? 'review' : 'reviews' }}</span>
                         {% else %}
                             <span>★ No reviews yet</span>
                         {% endif %}
@@ -60,9 +60,22 @@
                             {% endif %}
                         </div>
                         <p>One purchase. Learning access for every child in your family.</p>
-                        <a class="button button-primary button-full" href="{{ buyUrl }}">
-                            Buy this course <span>→</span>
-                        </a>
+                        
+                        {% if owned|default(false) %}
+                            <a class="button button-primary button-full" href="{{ path('app_parent_section', {section: 'courses'}) }}">
+                                You own this course · My courses <span>→</span>
+                            </a>
+                            {% if not reviewed|default(false) %}
+                                <a class="button button-outline button-full" href="{{ path('app_course_review', {id: course.id}) }}">
+                                    Write a review
+                                </a>
+                            {% endif %}
+                        {% else %}
+                            <a class="button button-primary button-full" href="{{ buyUrl }}">
+                                Buy this course <span>→</span>
+                            </a>
+                        {% endif %}
+                        
                         <small>{{ app.user ? 'Secure checkout · Lifetime access' : 'Log in required · Lifetime access' }}</small>
                     </div>
                 </div>
@@ -191,9 +204,18 @@
             <aside class="detail-sticky">
                 <h3>Ready to get started?</h3>
                 <p>Learn whenever it works for your family.</p>
-                <a class="button button-primary button-full" href="{{ buyUrl }}">
-                    Buy course · {{ course.priceFormatted|default(course.price ~ ' DT') }}
-                </a>
+                
+                {% if owned|default(false) %}
+                    <a class="button button-primary button-full" href="{{ path('app_parent_section', {section: 'courses'}) }}">
+                        Go to my courses →
+                    </a>
+                {% else %}
+                    <a class="button button-primary button-full" href="{{ buyUrl }}">
+                        Buy course · {{ course.priceFormatted|default(course.price ~ ' DT') }}
+                    </a>
+                {% endif %}
+
+                
                 <ul>
                     <li>✓ Full course access</li>
                     <li>✓ Learn at your own pace</li>
