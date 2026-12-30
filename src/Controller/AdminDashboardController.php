@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\AdminProfile;
 use App\Entity\Course;
+use App\Entity\Order;
 use App\Entity\SchoolLevel;
 use App\Entity\Subject;
 use App\Entity\TeacherProfile;
@@ -12,14 +13,17 @@ use App\Enum\AccountStatus;
 use App\Enum\CourseStatus;
 use App\Enum\SchoolCycle;
 use App\Enum\UserRole;
+use App\Enum\OrderStatus;
 use App\Form\AdminUserType;
 use App\Form\TeacherVerificationRejectionType;
 use App\Repository\AdminProfileRepository;
 use App\Repository\AuditLogRepository;
 use App\Repository\CourseRepository;
+use App\Repository\OrderRepository;
 use App\Repository\TeacherProfileRepository;
 use App\Repository\UserRepository;
 use App\Service\AdminCourseModerationService;
+use App\Service\CheckoutService;
 use App\Service\AdminSettingsService;
 use App\Service\AdminTaxonomyService;
 use App\Service\AdminTeacherVerificationService;
@@ -610,46 +614,62 @@ final class AdminDashboardController extends AbstractController
         return $this->redirectToRoute('app_admin_pending_course', ['id' => $course->getId()]);
     }
 
-    #[Route('/orders-payments', name: 'orders_payments', methods: ['GET'])]
-    public function ordersPayments(Request $request): Response
+    
+
+        #[Route('/orders-payments', name: 'orders_payments', methods: ['GET'])]
+    public function ordersPayments(Request $request, OrderRepository $orderRepository): Response
     {
-        $status = strtoupper((string) $request->query->get('status', ''));
-        $orders = array_values(array_filter(
-            $this->loadSampleAdminOrders($request),
-            static fn (array $order): bool => $status === '' || ($order['status'] ?? '') === $status,
-        ));
+        $statusFilter = strtoupper(trim((string) $request->query->get('status', '')));
+        $statusEnum = $statusFilter !== '' ? OrderStatus::tryFrom($statusFilter) : null;
+
+        $rows = [];
+        // An unknown status in the URL shows an empty list instead of everything.
+        if ($statusFilter === '' || $statusEnum !== null) {
+            foreach ($orderRepository->findForAdmin($statusEnum) as $order) {
+                $parent = $order->getParent();
+                $item = $order->getItems()->first();
+                $divisor = $order->getCurrency() === 'TND' ? 1000 : 100;
+
+                $rows[] = [
+                    'id' => $order->getId(),
+                    'reference' => $order->getReference(),
+                    'createdAt' => $order->getCreatedAt()->format('Y-m-d'),
+                    'parentName' => trim(($parent?->getFirstName() ?? '').' '.($parent?->getLastName() ?? '')),
+                    'parentEmail' => $parent?->getUser()?->getEmail() ?? '',
+                    'courseTitle' => $item ? $item->getCourseTitle() : '',
+                    'paymentMethod' => 'Simulated',
+                    'amount' => $order->getTotalMinor() / $divisor,
+                    'currency' => $order->getCurrency(),
+                    'status' => $order->getStatus()->value,
+                ];
+            }
+        }
 
         return $this->render('dashboard/admin/orders/index.html.twig', [
             ...$this->adminViewContext('orders-payments', 'Orders & payments'),
-            'orders' => $orders,
-            'selectedStatus' => $status,
+            'orders' => $rows,
+            'selectedStatus' => $statusFilter,
         ]);
     }
 
-    #[Route('/orders-payments/{id}/refund', name: 'orders_payments_refund', requirements: ['id' => '[A-Za-z0-9_-]+'], methods: ['POST'])]
-    public function refundOrder(string $id, Request $request): Response
+    #[Route('/orders-payments/{id}/refund', name: 'orders_payments_refund', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function refundOrder(int $id, Request $request, OrderRepository $orderRepository, CheckoutService $checkoutService): Response
     {
         if (!$this->isCsrfTokenValid('admin_order_refund_'.$id, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Invalid CSRF token.');
         }
 
-        $orders = $this->loadSampleAdminOrders($request);
-        $reference = '';
-        foreach ($orders as &$order) {
-            if ($order['id'] === $id) {
-                $order['status'] = 'REFUNDED';
-                $reference = (string) $order['reference'];
-                break;
-            }
-        }
-        unset($order);
-
-        if ($reference === '') {
+        $order = $orderRepository->find($id);
+        if (!$order instanceof Order) {
             throw $this->createNotFoundException('Order not found.');
         }
 
-        $this->saveSampleAdminOrders($request, $orders);
-        $this->addFlash('success', sprintf('Order %s has been refunded (preview only).', $reference));
+        try {
+            $checkoutService->refund($order);
+            $this->addFlash('success', sprintf('Order %s has been refunded.', $order->getReference()));
+        } catch (\DomainException $exception) {
+            $this->addFlash('error', $exception->getMessage());
+        }
 
         return $this->redirectToRoute('app_admin_orders_payments');
     }
