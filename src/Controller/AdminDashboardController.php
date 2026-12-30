@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Entity\AdminProfile;
 use App\Entity\Course;
 use App\Entity\Order;
+use App\Entity\Review;
 use App\Entity\SchoolLevel;
 use App\Entity\Subject;
 use App\Entity\TeacherProfile;
@@ -14,12 +15,14 @@ use App\Enum\CourseStatus;
 use App\Enum\SchoolCycle;
 use App\Enum\UserRole;
 use App\Enum\OrderStatus;
+use App\Enum\ReviewStatus;
 use App\Form\AdminUserType;
 use App\Form\TeacherVerificationRejectionType;
 use App\Repository\AdminProfileRepository;
 use App\Repository\AuditLogRepository;
 use App\Repository\CourseRepository;
 use App\Repository\OrderRepository;
+use App\Repository\ReviewRepository;
 use App\Repository\TeacherProfileRepository;
 use App\Repository\UserRepository;
 use App\Service\AdminCourseModerationService;
@@ -28,6 +31,7 @@ use App\Service\AdminSettingsService;
 use App\Service\AdminTaxonomyService;
 use App\Service\AdminTeacherVerificationService;
 use App\Service\AdminUserManagementService;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -673,6 +677,78 @@ final class AdminDashboardController extends AbstractController
 
         return $this->redirectToRoute('app_admin_orders_payments');
     }
+
+    #[Route('/reviews', name: 'reviews', methods: ['GET'])]
+    public function reviews(Request $request, ReviewRepository $reviewRepository): Response
+    {
+        $filter = strtoupper(trim((string) $request->query->get('status', 'PENDING')));
+        $statusEnum = $filter !== '' && $filter !== 'ALL' ? ReviewStatus::tryFrom($filter) : null;
+
+        $counts = ['ALL' => 0, 'PENDING' => 0, 'APPROVED' => 0, 'REJECTED' => 0];
+        foreach ($reviewRepository->findForModeration() as $review) {
+            ++$counts['ALL'];
+            ++$counts[$review->getStatus()->value];
+        }
+
+        $rows = [];
+        // An unknown status in the URL shows an empty list instead of everything.
+        if ($filter === 'ALL' || $filter === '' || $statusEnum !== null) {
+            foreach ($reviewRepository->findForModeration($statusEnum) as $review) {
+                $parent = $review->getParent();
+                $rows[] = [
+                    'id' => $review->getId(),
+                    'courseId' => $review->getCourse()?->getId(),
+                    'courseTitle' => (string) $review->getCourse()?->getTitle(),
+                    'parentName' => trim(($parent?->getFirstName() ?? '').' '.($parent?->getLastName() ?? '')),
+                    'parentEmail' => $parent?->getUser()?->getEmail() ?? '',
+                    'rating' => $review->getRating(),
+                    'comment' => $review->getComment(),
+                    'status' => $review->getStatus()->value,
+                    'createdAt' => $review->getCreatedAt()->format('Y-m-d'),
+                ];
+            }
+        }
+
+        return $this->render('dashboard/admin/reviews/index.html.twig', [
+            ...$this->adminViewContext('reviews', 'Reviews'),
+            'reviews' => $rows,
+            'selectedStatus' => $filter === '' ? 'PENDING' : $filter,
+            'counts' => $counts,
+        ]);
+    }
+
+    #[Route('/reviews/{id}/{decision}', name: 'reviews_moderate', requirements: ['id' => '\d+', 'decision' => 'approve|reject'], methods: ['POST'])]
+    public function moderateReview(
+        int $id,
+        string $decision,
+        Request $request,
+        ReviewRepository $reviewRepository,
+        EntityManagerInterface $entityManager,
+    ): Response {
+        if (!$this->isCsrfTokenValid('admin_review_'.$id, $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException('Invalid CSRF token.');
+        }
+
+        $review = $reviewRepository->find($id);
+        if (!$review instanceof Review) {
+            throw $this->createNotFoundException('Review not found.');
+        }
+
+        if ($decision === 'approve') {
+            $review->approve();
+            $this->addFlash('success', 'Review approved: it is now visible on the course page.');
+        } else {
+            $review->reject();
+            $this->addFlash('success', 'Review rejected: it stays hidden.');
+        }
+
+        $entityManager->flush();
+
+        return $this->redirectToRoute('app_admin_reviews', [
+            'status' => $request->request->getString('_status', 'PENDING'),
+        ]);
+    }
+    
 
     #[Route('/subjects', name: 'subjects', methods: ['GET'])]
     public function subjects(): Response
